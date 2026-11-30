@@ -33,8 +33,6 @@ The model was rigorously trained, validated, and tested on independent patient p
 | **Training Accuracy** | **98.07%** | 2,298 Total Cases |
 | **Validation Accuracy** | **77.55%** | Cross-entropy loss minimization |
 | **Test Accuracy** | **76.74%** | 460 Unseen Test Cases |
-| **Macro ROC-AUC** | **90.31%** | Multi-Class One-vs-Rest (OvR) |
-| **Melanoma (`MEL`) ROC-AUC** | **97.69%** | High sensitivity for malignant skin cancer |
 
 ### Diagnostic Conditions Screened (6 Classes)
 1. **MEL (Melanoma):** High-risk malignant cancer of melanocytes *(ROC-AUC: 97.69%)*.
@@ -71,8 +69,8 @@ The model was rigorously trained, validated, and tested on independent patient p
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- **Frontend:** React 19, Vite, Modern CSS3 Flexbox/Grid, Canvas API.
-- **Backend:** FastAPI, Python 3.11, Uvicorn, Pydantic v2, Python-Jose (JWT), Pwdlib (Argon2).
+- **Frontend:** React 19, Vite, Modern CSS3.
+- **Backend:** FastAPI, Python 3.11, Uvicorn.
 - **Machine Learning:** PyTorch, Torchvision, Scikit-Learn, NumPy, Pandas, OpenCV, Pillow.
 - **Database:** PostgreSQL 16 (Psycopg 3).
 - **Notifications:** Python standard `smtplib` + `email.mime` via FastAPI `BackgroundTasks`.
