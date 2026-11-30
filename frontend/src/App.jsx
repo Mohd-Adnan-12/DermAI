@@ -2003,33 +2003,6 @@ function App() {
                     </div>
                   </div>
                 </div>
-
-                {/* Subtle Utility Links */}
-                <div className="gateway-sub-row">
-                  <button
-                    type="button"
-                    className="admin-link-subtle"
-                    onClick={() => {
-                      setMessage("");
-                      setPage("login_admin");
-                    }}
-                  >
-                    <Shield size={14} />
-                    <span>Administrator Console →</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="explore-link-subtle"
-                    onClick={() => {
-                      const el = document.getElementById("about");
-                      if (el) el.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    <span>Explore Project Story & Architecture</span>
-                    <ChevronDown size={14} />
-                  </button>
-                </div>
               </div>
 
               {/* Trust & Performance Highlights */}
