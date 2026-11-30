@@ -2368,16 +2368,6 @@ function App() {
                 </div>
               ))}
             </div>
-
-            <div className="architecture-justification-banner">
-              <div className="justification-header">
-                <Award size={20} className="award-icon" />
-                <h4>Production Architecture: EfficientNet-B0 Multimodal Model</h4>
-              </div>
-              <p>
-                Selected for production due to its superior sensitivity on malignant categories (<strong>70.47% Macro Recall</strong>, <strong>97.69% Melanoma ROC-AUC</strong>), ensuring rapid and reliable preliminary triage.
-              </p>
-            </div>
           </div>
         </section>
 
