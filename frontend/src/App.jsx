@@ -2013,11 +2013,6 @@ function App() {
                 </div>
                 <div className="trust-divider" />
                 <div className="trust-item">
-                  <strong>97.69%</strong>
-                  <span>Melanoma ROC-AUC</span>
-                </div>
-                <div className="trust-divider" />
-                <div className="trust-item">
                   <strong>6 Classes</strong>
                   <span>PAD-UFES-20 Benchmark</span>
                 </div>
