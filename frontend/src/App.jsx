@@ -1842,8 +1842,6 @@ function App() {
 
   const mlEngineerNavigation = [
     "Overview",
-    "Model Telemetry",
-    "Architecture Benchmarks",
     "Inference Monitor",
     "Grad-CAM & XAI",
     "Profile",
@@ -3286,7 +3284,7 @@ function App() {
 
       {/* ML ENGINEER WORKSPACE */}
       {user?.role === "ml_engineer" &&
-        ["Overview", "Dashboard", "Model Telemetry", "Architecture Benchmarks", "Inference Monitor", "Grad-CAM & XAI"].includes(activePage) && (
+        ["Overview", "Dashboard", "Inference Monitor", "Grad-CAM & XAI"].includes(activePage) && (
           <MLEngineerDashboardView
             user={user}
             dashboardData={dashboardData}

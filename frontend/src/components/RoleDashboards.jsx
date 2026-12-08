@@ -1894,8 +1894,6 @@ export function MLEngineerDashboardView({
             value="EfficientNet-B0"
             subtext="Multimodal Vision + 64-d MLP"
             tone="blue"
-            onClick={() => setActivePage("Architecture Benchmarks")}
-            actionLabel="Benchmarks"
           />
           <StatCard
             icon={CheckCircle2}
@@ -1925,7 +1923,6 @@ export function MLEngineerDashboardView({
 
       {(activePage === "Overview" ||
         activePage === "Dashboard" ||
-        activePage === "Model Telemetry" ||
         activePage === "Grad-CAM & XAI") && (
         <section className="saas-two-col-grid">
           <article className="saas-card">
@@ -1978,8 +1975,7 @@ export function MLEngineerDashboardView({
       )}
 
       {(activePage === "Overview" ||
-        activePage === "Dashboard" ||
-        activePage === "Architecture Benchmarks") && (
+        activePage === "Dashboard") && (
         <section className="saas-card">
           <div className="saas-card-header">
             <div>
@@ -2025,8 +2021,7 @@ export function MLEngineerDashboardView({
 
       {(activePage === "Overview" ||
         activePage === "Dashboard" ||
-        activePage === "Inference Monitor" ||
-        activePage === "Model Telemetry") && (
+        activePage === "Inference Monitor") && (
         <section className="saas-card">
           <div className="saas-card-header wrap">
             <div>
