@@ -1446,8 +1446,14 @@ def register(data: RegisterRequest):
         }
 
     token = create_access_token(user[0], user[3])
+    role_names = {
+        "user": "Patient",
+        "researcher": "Medical Researcher",
+        "ml_engineer": "ML Engineer",
+    }
+    role_label = role_names.get(user[3], "Account")
     return {
-        "message": "Patient registration successful.",
+        "message": f"{role_label} registration successful.",
         "access_token": token,
         "token_type": "bearer",
         "profile_completed": True,
@@ -1461,7 +1467,7 @@ def register(data: RegisterRequest):
             "gender": patient[4], "medical_history": patient[5],
             "previous_skin_treatments": patient[6],
             "current_medications": patient[7]
-        }
+        } if patient is not None else None
     }
 
 
