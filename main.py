@@ -38,6 +38,7 @@ from fastapi import (
     Form,
     BackgroundTasks
 )
+from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -868,15 +869,68 @@ def predict_skin_disease(image_bytes: bytes, clinical_dict: dict = None) -> dict
         else:
             meta_tensor = torch.zeros((1, 85), dtype=torch.float32).to(DEVICE)
 
-        with torch.inference_mode():
-            if is_multimodal:
-                logits = classifier_model(input_tensor, meta_tensor)
-            else:
-                logits = classifier_model(input_tensor)
-            probabilities = torch.softmax(logits, dim=1)[0]
+        # Single forward pass (with Grad-CAM hook when multimodal) to avoid running CNN twice
+        gradcam_overlay_b64, gradcam_raw_b64 = None, None
+        if is_multimodal:
+            activations = None
 
-        confidence, predicted_index = torch.max(probabilities, dim=0)
-        pred_idx_int = int(predicted_index.item())
+            def _hook_fn(module, inputs, output):
+                nonlocal activations
+                activations = output
+                output.retain_grad()
+
+            target_layer = classifier_model.image_model.features[-1]
+            hook_handle = target_layer.register_forward_hook(_hook_fn)
+            try:
+                classifier_model.eval()
+                classifier_model.zero_grad()
+                img_input = input_tensor.detach().clone().requires_grad_(True)
+                with torch.enable_grad():
+                    logits = classifier_model(img_input, meta_tensor)
+                    probabilities = torch.softmax(logits.detach(), dim=1)[0]
+                    confidence, predicted_index = torch.max(probabilities, dim=0)
+                    pred_idx_int = int(predicted_index.item())
+                    score = logits[0, pred_idx_int]
+                    score.backward()
+            finally:
+                hook_handle.remove()
+
+            if activations is not None and activations.grad is not None:
+                try:
+                    grads = activations.grad.detach()
+                    acts = activations.detach()
+                    weights = grads.mean(dim=(2, 3), keepdim=True)
+                    cam = F.relu((weights * acts).sum(dim=1))
+                    cam = F.interpolate(cam.unsqueeze(1), size=(224, 224), mode="bilinear", align_corners=False)
+                    cam = cam.squeeze().cpu().numpy()
+                    cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
+
+                    orig_resized = np.array(rgb_image.resize((224, 224)))
+                    if len(orig_resized.shape) == 2:
+                        orig_resized = cv2.cvtColor(orig_resized, cv2.COLOR_GRAY2RGB)
+                    elif orig_resized.shape[2] == 4:
+                        orig_resized = orig_resized[:, :, :3]
+
+                    heatmap = cv2.applyColorMap(np.uint8(255 * cam), cv2.COLORMAP_JET)
+                    heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
+                    overlay = cv2.addWeighted(orig_resized, 0.6, heatmap, 0.4, 0)
+
+                    buffered_heat = BytesIO()
+                    Image.fromarray(heatmap).save(buffered_heat, format="JPEG", quality=88)
+                    gradcam_raw_b64 = "data:image/jpeg;base64," + base64.b64encode(buffered_heat.getvalue()).decode("utf-8")
+
+                    buffered_ov = BytesIO()
+                    Image.fromarray(overlay).save(buffered_ov, format="JPEG", quality=88)
+                    gradcam_overlay_b64 = "data:image/jpeg;base64," + base64.b64encode(buffered_ov.getvalue()).decode("utf-8")
+                except Exception as cam_exc:
+                    print(f"Grad-CAM postprocess warning: {cam_exc}")
+        else:
+            with torch.inference_mode():
+                logits = classifier_model(input_tensor)
+                probabilities = torch.softmax(logits, dim=1)[0]
+                confidence, predicted_index = torch.max(probabilities, dim=0)
+                pred_idx_int = int(predicted_index.item())
+
         pred_class = classifier_classes[pred_idx_int]
         conf_float = round(float(confidence.item()) * 100, 2)
 
@@ -896,11 +950,6 @@ def predict_skin_disease(image_bytes: bytes, clinical_dict: dict = None) -> dict
         risk_level = info["risk_level"]
         if conf_float < 55.0:
             risk_level = "Requires Clinical Review"
-
-        # Generate Grad-CAM explainability heatmap & overlay
-        gradcam_overlay_b64, gradcam_raw_b64 = None, None
-        if is_multimodal:
-            gradcam_overlay_b64, gradcam_raw_b64 = generate_gradcam_overlay(input_tensor, meta_tensor, rgb_image, pred_idx_int)
 
         treatment_req = info.get("treatment_required", "Consult Physician")
         treatment_proc = info.get("treatment_type", "Clinical Evaluation")
@@ -2710,8 +2759,8 @@ async def upload_image(
     if affected_body_part:
         clinical_data["region"] = affected_body_part.upper()
 
-    # Classify the quality-approved image using the trained multimodal model.
-    prediction = predict_skin_disease(contents, clinical_dict=clinical_data)
+    # Classify the quality-approved image using the trained multimodal model in threadpool.
+    prediction = await run_in_threadpool(predict_skin_disease, contents, clinical_dict=clinical_data)
 
     extension = (
         ".png" if file.content_type == "image/png"

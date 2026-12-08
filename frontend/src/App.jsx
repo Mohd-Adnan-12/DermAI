@@ -1560,6 +1560,48 @@ function App() {
     if (input) input.value = "";
   }
 
+  async function compressImageForUpload(file, maxDim = 800, quality = 0.9) {
+    if (!file || file.size <= 350 * 1024) return file;
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        let { width, height } = img;
+        if (width <= maxDim && height <= maxDim) {
+          resolve(file);
+          return;
+        }
+        const scale = Math.min(maxDim / width, maxDim / height);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            resolve(new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }));
+          },
+          "image/jpeg",
+          quality
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(file);
+      };
+      img.src = objUrl;
+    });
+  }
+
   async function uploadImage() {
     if (!selectedImage || isUploading) {
       setUploadStatus("Please select a skin image first.");
@@ -1581,25 +1623,40 @@ function App() {
       return;
     }
 
-    const formData = new FormData();
-    formData.append("file", selectedImage.file);
-    formData.append("affected_body_part", affectedBodyPart);
-    formData.append("condition_duration", conditionDuration);
-    formData.append("symptoms", JSON.stringify(symptoms));
-
     setIsUploading(true);
-    setUploadStatus("Submitting your case for deep learning inference...");
+    setUploadStatus("Optimizing image & running AI prediction + Grad-CAM...");
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 55000);
 
     try {
+      const optimizedFile = await compressImageForUpload(selectedImage.file);
+      const formData = new FormData();
+      formData.append("file", optimizedFile);
+      formData.append("affected_body_part", affectedBodyPart);
+      formData.append("condition_duration", conditionDuration);
+      formData.append("symptoms", JSON.stringify(symptoms));
+
       const response = await fetch(`${API_URL}/upload-image`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
         },
         body: formData,
+        signal: controller.signal,
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          response.status >= 500
+            ? "Server is busy or timed out during inference. Please try again."
+            : `Unexpected server response (HTTP ${response.status}).`
+        );
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -1686,12 +1743,17 @@ function App() {
       const deviceInput = document.getElementById("skin-image");
       if (deviceInput) deviceInput.value = "";
     } catch (error) {
-      setUploadStatus(
-        typeof error?.message === "string"
-          ? error.message
-          : getReadableError(error, "Case submission failed. Please try again.")
-      );
+      if (error?.name === "AbortError") {
+        setUploadStatus("Request timed out while the server was waking up or running inference. Please click Submit again.");
+      } else {
+        setUploadStatus(
+          typeof error?.message === "string"
+            ? error.message
+            : getReadableError(error, "Case submission failed. Please try again.")
+        );
+      }
     } finally {
+      clearTimeout(timeoutId);
       setIsUploading(false);
     }
   }
