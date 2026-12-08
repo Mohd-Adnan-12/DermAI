@@ -13,6 +13,8 @@ export default defineConfig({
       '/admin': { target: 'http://127.0.0.1:8000', changeOrigin: true },
       '/user': { target: 'http://127.0.0.1:8000', changeOrigin: true },
       '/clinician': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+      '/researcher': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+      '/ml': { target: 'http://127.0.0.1:8000', changeOrigin: true },
       '/upload-image': { target: 'http://127.0.0.1:8000', changeOrigin: true },
       '/assess-image': { target: 'http://127.0.0.1:8000', changeOrigin: true },
       '/health': { target: 'http://127.0.0.1:8000', changeOrigin: true },

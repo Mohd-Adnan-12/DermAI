@@ -1380,10 +1380,10 @@ def register(data: RegisterRequest):
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(status_code=400, detail="Invalid email address.")
 
-    if data.role not in {"user", "clinician"}:
+    if data.role not in {"user", "clinician", "researcher", "ml_engineer"}:
         raise HTTPException(
             status_code=403,
-            detail="Only patient and clinician registration is allowed."
+            detail="Only patient, clinician, medical researcher, and ML engineer registration is allowed."
         )
 
     if data.role == "user" and data.age is None:
@@ -1393,7 +1393,7 @@ def register(data: RegisterRequest):
         )
 
     hashed_password = password_hash.hash(data.password)
-    is_approved = data.role == "user"
+    is_approved = data.role in {"user", "researcher", "ml_engineer"}
 
     try:
         with get_connection() as conn:
@@ -1501,17 +1501,33 @@ def login(data: LoginRequest):
         if data.portal_role:
             portal_role = data.portal_role.strip().lower()
             user_role = (user[4] or "user").strip().lower()
+            role_labels = {
+                "user": "Patient",
+                "clinician": "Clinician",
+                "researcher": "Medical Researcher",
+                "ml_engineer": "ML Engineer",
+                "admin": "Administrator",
+            }
+            actual_label = role_labels.get(user_role, user_role.title())
             if portal_role == "patient" and user_role != "user":
-                role_label = "Clinician" if user_role == "clinician" else "Administrator"
                 raise HTTPException(
                     status_code=403,
-                    detail=f"This account is registered as a {role_label}. Please use the {role_label} Portal to sign in."
+                    detail=f"This account is registered as a {actual_label}. Please use the {actual_label} Portal to sign in."
                 )
             elif portal_role == "clinician" and user_role != "clinician":
-                role_label = "Patient" if user_role == "user" else "Administrator"
                 raise HTTPException(
                     status_code=403,
-                    detail=f"This account is registered as a {role_label}. Please use the {role_label} Portal to sign in."
+                    detail=f"This account is registered as a {actual_label}. Please use the {actual_label} Portal to sign in."
+                )
+            elif portal_role == "researcher" and user_role != "researcher":
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"This account is registered as a {actual_label}. Please use the {actual_label} Portal to sign in."
+                )
+            elif portal_role == "ml_engineer" and user_role != "ml_engineer":
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"This account is registered as a {actual_label}. Please use the {actual_label} Portal to sign in."
                 )
             elif portal_role == "admin" and user_role not in ("admin", "administrator"):
                 raise HTTPException(
@@ -2289,6 +2305,151 @@ def clinician_review_case(
     }
 
 
+# ---------------- MEDICAL RESEARCHER & ML ENGINEER DASHBOARDS ----------------
+
+@app.get("/researcher/dashboard")
+def researcher_dashboard(user: dict = Depends(require_role("researcher"))):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM cases")
+            total_cases = cur.fetchone()[0]
+
+            cur.execute("SELECT count(*) FROM cases WHERE status = 'reviewed'")
+            reviewed_cases = cur.fetchone()[0]
+
+            cur.execute("SELECT count(*) FROM predictions WHERE risk_level ILIKE '%high%' OR risk_level ILIKE '%critical%'")
+            high_risk_cases = cur.fetchone()[0]
+
+            cur.execute("""
+                SELECT predicted_class, count(*)
+                FROM predictions
+                WHERE predicted_class IS NOT NULL
+                GROUP BY predicted_class
+            """)
+            distribution = {row[0]: row[1] for row in cur.fetchall()}
+
+            cur.execute("""
+                SELECT COALESCE(affected_body_part, 'Unspecified'), count(*)
+                FROM cases
+                GROUP BY COALESCE(affected_body_part, 'Unspecified')
+                ORDER BY count(*) DESC
+                LIMIT 8
+            """)
+            body_part_distribution = {row[0]: row[1] for row in cur.fetchall()}
+
+            cur.execute("""
+                SELECT c.case_id, c.created_at, c.status, c.affected_body_part, c.condition_duration, c.symptoms,
+                       p.predicted_class, p.confidence, p.risk_level, p.model_version,
+                       pp.age, pp.gender
+                FROM cases c
+                JOIN users u ON c.user_id = u.user_id
+                LEFT JOIN patient_profiles pp ON u.user_id = pp.user_id
+                LEFT JOIN images i ON c.case_id = i.case_id
+                LEFT JOIN predictions p ON i.image_id = p.image_id
+                ORDER BY c.created_at DESC
+                LIMIT 100
+            """)
+
+            anonymized_cases = []
+            for r in cur.fetchall():
+                pred_class = r[6]
+                disease_info = DISEASE_METADATA.get(pred_class, {}) if pred_class else {}
+                anonymized_cases.append({
+                    "case_id": r[0],
+                    "created_at": r[1].strftime("%b %d, %Y, %I:%M %p") if r[1] else "",
+                    "status": r[2],
+                    "affected_body_part": r[3],
+                    "condition_duration": r[4],
+                    "symptoms": r[5] if isinstance(r[5], list) else (json.loads(r[5]) if r[5] else []),
+                    "predicted_class": pred_class,
+                    "disease_name": disease_info.get("name", pred_class or "Pending"),
+                    "confidence": round(float(r[7]) * 100, 2) if r[7] is not None else None,
+                    "risk_level": r[8] or disease_info.get("risk_level", "Moderate Risk"),
+                    "model_version": r[9],
+                    "patient_age": r[10],
+                    "patient_gender": r[11],
+                })
+
+    return {
+        "user": user,
+        "total_cases": total_cases,
+        "reviewed_cases": reviewed_cases,
+        "high_risk_cases": high_risk_cases,
+        "disease_distribution": distribution,
+        "body_part_distribution": body_part_distribution,
+        "anonymized_cases": anonymized_cases,
+    }
+
+
+@app.get("/ml/dashboard")
+def ml_engineer_dashboard(user: dict = Depends(require_role("ml_engineer"))):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM predictions")
+            total_predictions = cur.fetchone()[0]
+
+            cur.execute("SELECT AVG(confidence) FROM predictions WHERE confidence IS NOT NULL")
+            avg_conf_row = cur.fetchone()[0]
+            avg_confidence = round(float(avg_conf_row) * 100, 2) if avg_conf_row is not None else 0.0
+
+            cur.execute("SELECT count(*) FROM predictions WHERE confidence < 0.55")
+            low_confidence_count = cur.fetchone()[0]
+
+            cur.execute("""
+                SELECT predicted_class, count(*)
+                FROM predictions
+                WHERE predicted_class IS NOT NULL
+                GROUP BY predicted_class
+            """)
+            distribution = {row[0]: row[1] for row in cur.fetchall()}
+
+            cur.execute("""
+                SELECT c.case_id, p.predicted_class, p.confidence, p.risk_level, p.model_version, c.created_at, c.status
+                FROM predictions p
+                JOIN images i ON p.image_id = i.image_id
+                JOIN cases c ON i.case_id = c.case_id
+                ORDER BY c.created_at DESC
+                LIMIT 50
+            """)
+            recent_inferences = [
+                {
+                    "case_id": r[0],
+                    "predicted_class": r[1],
+                    "disease_name": DISEASE_METADATA.get(r[1], {}).get("name", r[1]) if r[1] else "Unknown",
+                    "confidence": round(float(r[2]) * 100, 2) if r[2] is not None else None,
+                    "risk_level": r[3] or "Moderate Risk",
+                    "model_version": r[4] or "EfficientNet-B0 Multimodal",
+                    "created_at": r[5].strftime("%b %d, %Y, %I:%M %p") if r[5] else "",
+                    "status": r[6],
+                }
+                for r in cur.fetchall()
+            ]
+
+    return {
+        "user": user,
+        "total_predictions": total_predictions,
+        "avg_confidence": avg_confidence,
+        "low_confidence_count": low_confidence_count,
+        "disease_distribution": distribution,
+        "recent_inferences": recent_inferences,
+        "model_info": {
+            "name": "EfficientNet-B0 + Clinical Metadata Fusion" if is_multimodal else "EfficientNet-B0 Balanced",
+            "classes": classifier_classes,
+            "is_multimodal": is_multimodal,
+            "train_accuracy": "98.07%",
+            "val_accuracy": "77.55%",
+            "test_accuracy": "76.74%",
+            "macro_roc_auc": "90.31%",
+            "melanoma_roc_auc": "97.69%",
+            "test_precision": "73.51%",
+            "test_recall": "70.47%",
+            "test_macro_f1": "71.86%",
+            "cases_count": "2,298",
+            "status": "loaded" if classifier_model is not None else "offline",
+        },
+    }
+
+
 # ---------------- ADMINISTRATOR DASHBOARD & USER MANAGEMENT ----------------
 
 class UpdateUserRoleRequest(BaseModel):
@@ -2371,7 +2532,7 @@ def admin_update_user_role(
     data: UpdateUserRoleRequest,
     user: dict = Depends(require_role("admin"))
 ):
-    if data.role not in {"user", "clinician", "admin"}:
+    if data.role not in {"user", "clinician", "researcher", "ml_engineer", "admin"}:
         raise HTTPException(status_code=400, detail="Invalid role specified.")
 
     with get_connection() as conn:

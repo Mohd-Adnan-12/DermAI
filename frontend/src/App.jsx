@@ -1,6 +1,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
+import DashboardShell from "./components/DashboardShell";
+import AuthRegisterView from "./components/AuthRegisterView";
+import {
+  PatientDashboardView,
+  ClinicianDashboardView,
+  AdminDashboardView,
+  ResearcherDashboardView,
+  MLEngineerDashboardView,
+  SettingsView,
+} from "./components/RoleDashboards";
 import {
   Shield,
   Activity,
@@ -35,7 +45,8 @@ import {
   Check,
   User,
   Users,
-  Award
+  Award,
+  FlaskConical
 } from "lucide-react";
 
 const API_URL = "";
@@ -558,11 +569,18 @@ function App() {
 
   // Auto-load dashboard data when user logs in or navigates to a data page
   const DATA_PAGES = [
-    "Dashboard", "Previous Predictions", "Prediction History",
-    "Image Results", "Reports", "Notifications & Alerts",
-    "Total Cases", "Disease Distribution",
-    "Prediction Confidence", "Model Performance",
-    "ML Analytics", "Registered Users", "Total Analyses", "Platform Health",
+    "Overview", "Dashboard",
+    "Previous Predictions", "Prediction History", "Analysis History",
+    "Image Results", "Reports", "My Reports", "Clinical Reports",
+    "Notifications & Alerts",
+    "Total Cases", "Patient Cases", "Pending Reviews",
+    "Disease Distribution", "Prediction Confidence", "Model Performance",
+    "ML Analytics", "Analytics",
+    "Registered Users", "User Management",
+    "Clinician Approvals", "Clinician Management",
+    "Total Analyses", "Analysis Management", "Activity Logs", "Platform Health",
+    "Dataset & Cohort", "Disease Analytics", "Anonymized Cases", "Research Export",
+    "Model Telemetry", "Architecture Benchmarks", "Inference Monitor", "Grad-CAM & XAI",
   ];
   useEffect(() => {
     if (token && user && DATA_PAGES.includes(activePage)) {
@@ -970,6 +988,8 @@ function App() {
     const effectiveRole = portalRoleOverride || (
       page === "login_patient" ? "patient" :
       page === "login_clinician" ? "clinician" :
+      page === "login_researcher" ? "researcher" :
+      page === "login_ml_engineer" ? "ml_engineer" :
       page === "login_admin" ? "admin" : null
     );
 
@@ -985,7 +1005,17 @@ function App() {
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          response.status >= 500
+            ? "Backend server is unreachable or starting up. Please wait a moment and try again."
+            : `Unexpected server response (HTTP ${response.status}).`
+        );
+      }
 
       if (!response.ok) {
         throw new Error(data.detail || "Login failed.");
@@ -1053,10 +1083,12 @@ function App() {
 
   // ---------------- REGISTRATION ----------------
 
-  async function handleRegister(event) {
+  async function handleRegister(event, roleOverride) {
     event.preventDefault();
     setLoading(true);
     setMessage("");
+
+    const effectiveRole = roleOverride || role || "user";
 
     if (password !== confirmPassword) {
       setMessage("Passwords do not match.");
@@ -1068,10 +1100,10 @@ function App() {
       name: name.trim(),
       email: email.trim(),
       password,
-      role,
+      role: effectiveRole,
     };
 
-    if (role === "user") {
+    if (effectiveRole === "user") {
       payload.age = Number(patientAge);
       payload.gender = patientGender || null;
       payload.medical_history = medicalHistory.trim() || null;
@@ -1086,7 +1118,17 @@ function App() {
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          response.status >= 500
+            ? "Backend server is unreachable or starting up. Please try again."
+            : `Unexpected server response (HTTP ${response.status}).`
+        );
+      }
 
       if (!response.ok) {
         throw new Error(data.detail || "Registration failed.");
@@ -1096,9 +1138,9 @@ function App() {
       setConfirmPassword("");
       setName("");
 
-      if (role === "clinician") {
+      if (effectiveRole === "clinician") {
         setMessage(data.message || "Registration submitted for administrator approval.");
-        setPage("login");
+        setPage("login_clinician");
         return;
       }
 
@@ -1696,6 +1738,8 @@ function App() {
     try {
       const endpoint =
         user.role === "clinician" ? "/clinician/dashboard"
+        : user.role === "researcher" ? "/researcher/dashboard"
+        : user.role === "ml_engineer" ? "/ml/dashboard"
         : user.role === "admin"    ? "/admin/dashboard"
         : "/user/dashboard";
       const res = await fetch(`${API_URL}${endpoint}`, {
@@ -1760,40 +1804,61 @@ function App() {
   // ---------------- NAVIGATION ----------------
 
   const userNavigation = [
-    "Dashboard",
+    "Overview",
     "New Analysis",
-    "Previous Predictions",
-    "Prediction History",
-    "Image Results",
-    "Reports",
-    "Notifications & Alerts",
+    "Analysis History",
+    "My Reports",
     "Profile",
+    "Settings",
   ];
 
   const clinicianNavigation = [
-    "Dashboard",
-    "Total Cases",
-    "Disease Distribution",
-    "Prediction Confidence",
+    "Overview",
+    "Patient Cases",
+    "Pending Reviews",
+    "Clinical Reports",
     "Model Performance",
-    "Notifications & Alerts",
     "Profile",
+    "Settings",
   ];
 
   const adminNavigation = [
-    "Dashboard",
-    "ML Analytics",
-    "Registered Users",
-    "Clinician Approvals",
-    "Total Analyses",
-    "Platform Health",
-    "Notifications & Alerts",
+    "Overview",
+    "User Management",
+    "Clinician Management",
+    "Analysis Management",
+    "Analytics",
+    "Activity Logs",
+    "Settings",
+  ];
+
+  const researcherNavigation = [
+    "Overview",
+    "Dataset & Cohort",
+    "Disease Analytics",
+    "Anonymized Cases",
+    "Research Export",
     "Profile",
+    "Settings",
+  ];
+
+  const mlEngineerNavigation = [
+    "Overview",
+    "Model Telemetry",
+    "Architecture Benchmarks",
+    "Inference Monitor",
+    "Grad-CAM & XAI",
+    "Profile",
+    "Settings",
   ];
 
   const navigation =
     user?.role === "clinician"
       ? clinicianNavigation
+      : user?.role === "researcher"
+      ? researcherNavigation
+      : user?.role === "ml_engineer"
+      ? mlEngineerNavigation
       : user?.role === "admin"
       ? adminNavigation
       : userNavigation;
@@ -1999,6 +2064,80 @@ function App() {
                     <div className="gateway-card-footer">
                       <span className="gateway-action-text clinician">
                         Access Clinician Suite <ArrowRight size={16} />
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card 3: Medical Researcher Gateway */}
+                  <div
+                    className="gateway-card researcher-gateway"
+                    onClick={() => {
+                      setMessage("");
+                      setPage("login_researcher");
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        setMessage("");
+                        setPage("login_researcher");
+                      }
+                    }}
+                  >
+                    <div className="gateway-card-top">
+                      <div className="gateway-icon-badge researcher">
+                        <FlaskConical size={22} />
+                      </div>
+                      <span className="gateway-role-pill researcher">Research Lab</span>
+                    </div>
+
+                    <div className="gateway-card-body">
+                      <h4>Medical Researcher</h4>
+                      <p>
+                        Explore de-identified clinical cohorts, anatomical & epidemiological distributions, and export anonymized datasets in CSV or JSON.
+                      </p>
+                    </div>
+
+                    <div className="gateway-card-footer">
+                      <span className="gateway-action-text researcher">
+                        Open Research Portal <ArrowRight size={16} />
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card 4: ML Engineer Gateway */}
+                  <div
+                    className="gateway-card ml-gateway"
+                    onClick={() => {
+                      setMessage("");
+                      setPage("login_ml_engineer");
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        setMessage("");
+                        setPage("login_ml_engineer");
+                      }
+                    }}
+                  >
+                    <div className="gateway-card-top">
+                      <div className="gateway-icon-badge ml">
+                        <Cpu size={22} />
+                      </div>
+                      <span className="gateway-role-pill ml">MLOps Suite</span>
+                    </div>
+
+                    <div className="gateway-card-body">
+                      <h4>ML Engineer</h4>
+                      <p>
+                        Monitor EfficientNet-B0 inference telemetry, compare CNN benchmarks, track low-confidence drift, and inspect Grad-CAM MBConv6 layers.
+                      </p>
+                    </div>
+
+                    <div className="gateway-card-footer">
+                      <span className="gateway-action-text ml">
+                        Launch MLOps Console <ArrowRight size={16} />
                       </span>
                     </div>
                   </div>
@@ -2398,6 +2537,8 @@ function App() {
                 <h4>Portals</h4>
                 <button type="button" onClick={() => { setMessage(""); setPage("login_patient"); }}>Patient Login</button>
                 <button type="button" onClick={() => { setMessage(""); setPage("login_clinician"); }}>Clinician Login</button>
+                <button type="button" onClick={() => { setMessage(""); setPage("login_researcher"); }}>Researcher Login</button>
+                <button type="button" onClick={() => { setMessage(""); setPage("login_ml_engineer"); }}>ML Engineer Login</button>
                 <button type="button" onClick={() => { setMessage(""); setPage("login_admin"); }}>Admin Login</button>
               </div>
 
@@ -2431,9 +2572,11 @@ function App() {
 
   // ---------------- SEPARATE LOGIN PAGES ----------------
 
-  if (page === "login_patient" || page === "login_clinician" || page === "login_admin" || page === "login") {
+  if (page === "login_patient" || page === "login_clinician" || page === "login_researcher" || page === "login_ml_engineer" || page === "login_admin" || page === "login") {
     const portalRole =
       page === "login_clinician" ? "clinician" :
+      page === "login_researcher" ? "researcher" :
+      page === "login_ml_engineer" ? "ml_engineer" :
       page === "login_admin" ? "admin" : "patient";
 
     const portalConfig = {
@@ -2471,6 +2614,40 @@ function App() {
           setPage("register_clinician");
         }
       },
+      researcher: {
+        title: "Medical Researcher Login",
+        subtitle: "De-identified clinical cohort analytics and epidemiological research hub",
+        badge: "Research Workspace",
+        bullets: [
+          "De-identified PAD-UFES-20 & live clinical cohorts (zero PII)",
+          "Disease class & anatomical region distribution analytics",
+          "Filterable cohort explorer across 6 dermatological classes",
+          "One-click anonymized CSV & JSON dataset exports"
+        ],
+        registerPrompt: "New medical researcher?",
+        registerAction: "Register as Researcher",
+        onRegister: () => {
+          setMessage("");
+          setPage("register_researcher");
+        }
+      },
+      ml_engineer: {
+        title: "ML Engineer Login",
+        subtitle: "Model telemetry, architecture benchmarks, and inference drift monitoring",
+        badge: "MLOps Console",
+        bullets: [
+          "EfficientNet-B0 + 64-dim metadata fusion telemetry",
+          "4-backbone CNN benchmark matrix (ROC-AUC & Accuracy)",
+          "Real-time inference confidence & low-confidence (<55%) monitor",
+          "Grad-CAM MBConv6 saliency & Laplacian sharpness pipeline status"
+        ],
+        registerPrompt: "New ML engineer?",
+        registerAction: "Register as ML Engineer",
+        onRegister: () => {
+          setMessage("");
+          setPage("register_ml_engineer");
+        }
+      },
       admin: {
         title: "Administrator Login",
         subtitle: "Platform governance and clinical staff credentialing console",
@@ -2481,9 +2658,12 @@ function App() {
           "Model latency tracking & hardware allocation metrics",
           "Role-based access control and session encryption"
         ],
-        registerPrompt: null,
-        registerAction: null,
-        onRegister: null
+        registerPrompt: "Need administrator access?",
+        registerAction: "View Provisioning Policy",
+        onRegister: () => {
+          setMessage("");
+          setPage("register_admin");
+        }
       }
     }[portalRole];
 
@@ -2643,456 +2823,95 @@ function App() {
 
   // ---------------- SEPARATE PATIENT REGISTRATION ----------------
 
-  if (page === "register_patient") {
+  // ---------------- UNIFIED ROLE REGISTRATION (PATIENT / CLINICIAN / RESEARCHER / ML ENGINEER / ADMIN) ----------------
+
+  if (
+    page === "register_patient" ||
+    page === "register_clinician" ||
+    page === "register_researcher" ||
+    page === "register_ml_engineer" ||
+    page === "register_admin"
+  ) {
+    const activeTab =
+      page === "register_clinician"
+        ? "clinician"
+        : page === "register_researcher"
+        ? "researcher"
+        : page === "register_ml_engineer"
+        ? "ml_engineer"
+        : page === "register_admin"
+        ? "admin"
+        : "patient";
+
     return (
-      <main className="register-page-wrap">
-        <div className="register-container-split">
-          <section className="register-hero-side">
-            <div>
-              <div className="hero-status-tag">
-                <span className="live-pulse"></span>
-                <span>Patient Registration</span>
-              </div>
-
-              <div className="register-hero-brand" onClick={() => setPage("landing")}>
-                <img src="/dermai-icon.svg" alt="DermAI" className="hero-brand-svg" />
-                <div>
-                  <h2>DermAI Platform</h2>
-                  <span className="hero-tagline">AI-Powered Skin Disease Screening</span>
-                </div>
-              </div>
-
-              <div className="register-hero-intro">
-                <h3>Start Your Skin Health Journey</h3>
-                <p>
-                  Create a patient account to upload skin photos, verify image quality, and receive preliminary AI-assisted screening assessments.
-                </p>
-              </div>
-
-              <div className="hero-features-list">
-                <div className="hero-feature-item">
-                  <div className="feature-dot"></div>
-                  <div>
-                    <h4>Automated Quality Checks</h4>
-                    <p>OpenCV checks blurriness and lighting before analysis.</p>
-                  </div>
-                </div>
-                <div className="hero-feature-item">
-                  <div className="feature-dot"></div>
-                  <div>
-                    <h4>Explainable AI (Grad-CAM)</h4>
-                    <p>Visual heatmaps show regions analyzed by the deep learning model.</p>
-                  </div>
-                </div>
-                <div className="hero-feature-item">
-                  <div className="feature-dot"></div>
-                  <div>
-                    <h4>Report History & Export</h4>
-                    <p>Track your past screenings and download clinical reports.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="register-hero-footer">
-              <p>🔒 End-to-end encrypted medical data</p>
-            </div>
-          </section>
-
-          <section className="register-form-side">
-            <div className="register-card">
-              <button
-                type="button"
-                className="card-back-arrow-btn"
-                onClick={() => {
-                  setMessage("");
-                  setPage("login_patient");
-                }}
-                aria-label="Back to Patient Login"
-              >
-                <ArrowLeft size={16} />
-                <span>Back to Sign In</span>
-              </button>
-
-              <div className="form-card-header">
-                <div className="form-brand-row">
-                  <img src="/dermai-icon.svg" alt="DermAI" className="form-logo-svg" />
-                  <span className="form-brand-name">DermAI</span>
-                </div>
-                <h2>Patient Registration</h2>
-                <p className="subtitle">
-                  Fill in your details to create your secure patient screening profile.
-                </p>
-              </div>
-
-              <form onSubmit={handleRegister} className="register-form">
-                <div className="form-section-title">Account Credentials</div>
-
-                <div className="form-row-2col">
-                  <div className="form-group-login">
-                    <label>Full Name *</label>
-                    <input
-                      type="text"
-                      placeholder="Jane Doe"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="form-group-login">
-                    <label>Email Address *</label>
-                    <input
-                      type="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="form-row-2col">
-                  <div className="form-group-login">
-                    <label>Password (min 8 chars) *</label>
-                    <div className="password-input-wrapper">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        placeholder="At least 8 characters"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        minLength={8}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn-toggle-eye"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="form-group-login">
-                    <label>Confirm Password *</label>
-                    <div className="password-input-wrapper">
-                      <input
-                        type={showConfirmPassword ? "text" : "password"}
-                        placeholder="Re-enter password"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        minLength={8}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn-toggle-eye"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      >
-                        {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="patient-fields-block">
-                  <div className="form-section-title">Patient Profile Information</div>
-
-                  <div className="form-row-2col">
-                    <div className="form-group-login">
-                      <label>Age *</label>
-                      <input
-                        type="number"
-                        placeholder="e.g. 45"
-                        value={patientAge}
-                        onChange={(e) => setPatientAge(e.target.value)}
-                        min={1}
-                        max={120}
-                        required
-                      />
-                    </div>
-
-                    <div className="form-group-login">
-                      <label>Biological Sex</label>
-                      <select
-                        value={patientGender}
-                        onChange={(e) => setPatientGender(e.target.value)}
-                      >
-                        <option value="">Select sex</option>
-                        <option value="female">Female</option>
-                        <option value="male">Male</option>
-                        <option value="other">Other</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="form-group-login">
-                    <label>Medical History</label>
-                    <textarea
-                      rows={2}
-                      placeholder="Relevant medical history (e.g. sun exposure, family history of melanoma)"
-                      value={medicalHistory}
-                      onChange={(e) => setMedicalHistory(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="form-row-2col">
-                    <div className="form-group-login">
-                      <label>Previous Skin Treatments</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Cryotherapy, excision, none"
-                        value={previousSkinTreatments}
-                        onChange={(e) => setPreviousSkinTreatments(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="form-group-login">
-                      <label>Current Medications</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Immunosuppressants, none"
-                        value={currentMedications}
-                        onChange={(e) => setCurrentMedications(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="btn-login-submit"
-                  disabled={loading}
-                  onClick={() => setRole("user")}
-                >
-                  {loading ? "Creating Account..." : "Complete Patient Registration →"}
-                </button>
-              </form>
-
-              {message && (
-                <div className="form-alert-message" role="alert">
-                  <Info size={16} />
-                  <span>{message}</span>
-                </div>
-              )}
-
-              <div className="login-footer">
-                <p className="auth-switch">
-                  Already have an account?{" "}
-                  <button
-                    type="button"
-                    className="text-button-highlight"
-                    onClick={() => {
-                      setMessage("");
-                      setPage("login_patient");
-                    }}
-                  >
-                    Sign In &rarr;
-                  </button>
-                </p>
-              </div>
-            </div>
-          </section>
-        </div>
-      </main>
-    );
-  }
-
-  // ---------------- SEPARATE CLINICIAN REGISTRATION ----------------
-
-  if (page === "register_clinician") {
-    return (
-      <main className="register-page-wrap">
-        <div className="register-container-split">
-          <section className="register-hero-side">
-            <div>
-              <div className="hero-status-tag">
-                <span className="live-pulse"></span>
-                <span>Clinician Credentialing</span>
-              </div>
-
-              <div className="register-hero-brand" onClick={() => setPage("landing")}>
-                <img src="/dermai-icon.svg" alt="DermAI" className="hero-brand-svg" />
-                <div>
-                  <h2>DermAI Platform</h2>
-                  <span className="hero-tagline">Clinical Decision Support Suite</span>
-                </div>
-              </div>
-
-              <div className="register-hero-intro">
-                <h3>Join the Dermatological Clinical Network</h3>
-                <p>
-                  Register as a clinician to access prioritized patient triage queues, inspect Grad-CAM explainability heatmaps, verify diagnoses, and approve reports.
-                </p>
-              </div>
-
-              <div className="hero-features-list">
-                <div className="hero-feature-item">
-                  <div className="feature-dot"></div>
-                  <div>
-                    <h4>Prioritized Triage Queues</h4>
-                    <p>Automated sorting by malignancy risk level (Low, Moderate, High, Urgent).</p>
-                  </div>
-                </div>
-                <div className="hero-feature-item">
-                  <div className="feature-dot"></div>
-                  <div>
-                    <h4>Dual-View Grad-CAM Overlays</h4>
-                    <p>Side-by-side original image and saliency activation maps.</p>
-                  </div>
-                </div>
-                <div className="hero-feature-item">
-                  <div className="feature-dot"></div>
-                  <div>
-                    <h4>Signed Clinical Reports</h4>
-                    <p>Approve cases, attach clinical notes, and dispatch verified alerts.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="register-hero-footer">
-              <p>🔒 Strictly governed by medical administrator approval</p>
-            </div>
-          </section>
-
-          <section className="register-form-side">
-            <div className="register-card">
-              <button
-                type="button"
-                className="card-back-arrow-btn"
-                onClick={() => {
-                  setMessage("");
-                  setPage("login_clinician");
-                }}
-                aria-label="Back to Clinician Login"
-              >
-                <ArrowLeft size={16} />
-                <span>Back to Sign In</span>
-              </button>
-
-              <div className="form-card-header">
-                <div className="form-brand-row">
-                  <img src="/dermai-icon.svg" alt="DermAI" className="form-logo-svg" />
-                  <span className="form-brand-name">DermAI</span>
-                </div>
-                <h2>Clinician Registration</h2>
-                <p className="subtitle">
-                  Apply for medical reviewer credentials.
-                </p>
-              </div>
-
-              <div className="clinician-notice-banner">
-                <span className="notice-icon">ℹ️</span>
-                <p>Clinician accounts require administrator approval before clinical case access is activated.</p>
-              </div>
-
-              <form onSubmit={handleRegister} className="register-form">
-                <div className="form-section-title">Clinician Credentials</div>
-
-                <div className="form-group-login">
-                  <label>Full Name *</label>
-                  <input
-                    type="text"
-                    placeholder="Dr. Jane Doe"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="form-group-login">
-                  <label>Email Address *</label>
-                  <input
-                    type="email"
-                    placeholder="doctor@hospital.org"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="form-row-2col">
-                  <div className="form-group-login">
-                    <label>Password (min 8 chars) *</label>
-                    <div className="password-input-wrapper">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        placeholder="At least 8 characters"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        minLength={8}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn-toggle-eye"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="form-group-login">
-                    <label>Confirm Password *</label>
-                    <div className="password-input-wrapper">
-                      <input
-                        type={showConfirmPassword ? "text" : "password"}
-                        placeholder="Re-enter password"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        minLength={8}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn-toggle-eye"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      >
-                        {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="btn-login-submit"
-                  disabled={loading}
-                  onClick={() => setRole("clinician")}
-                >
-                  {loading ? "Submitting Application..." : "Submit Clinician Application →"}
-                </button>
-              </form>
-
-              {message && (
-                <div className="form-alert-message" role="alert">
-                  <Info size={16} />
-                  <span>{message}</span>
-                </div>
-              )}
-
-              <div className="login-footer">
-                <p className="auth-switch">
-                  Already registered?{" "}
-                  <button
-                    type="button"
-                    className="text-button-highlight"
-                    onClick={() => {
-                      setMessage("");
-                      setPage("login_clinician");
-                    }}
-                  >
-                    Sign In &rarr;
-                  </button>
-                </p>
-              </div>
-            </div>
-          </section>
-        </div>
-      </main>
+      <AuthRegisterView
+        activeTab={activeTab}
+        onSwitchTab={(tab) => {
+          setMessage("");
+          if (tab === "clinician") {
+            setRole("clinician");
+            setPage("register_clinician");
+          } else if (tab === "researcher") {
+            setRole("researcher");
+            setPage("register_researcher");
+          } else if (tab === "ml_engineer") {
+            setRole("ml_engineer");
+            setPage("register_ml_engineer");
+          } else if (tab === "admin") {
+            setPage("register_admin");
+          } else {
+            setRole("user");
+            setPage("register_patient");
+          }
+        }}
+        onBackToLogin={() => {
+          setMessage("");
+          setPage(
+            activeTab === "clinician"
+              ? "login_clinician"
+              : activeTab === "researcher"
+              ? "login_researcher"
+              : activeTab === "ml_engineer"
+              ? "login_ml_engineer"
+              : activeTab === "admin"
+              ? "login_admin"
+              : "login_patient"
+          );
+        }}
+        onBackToLanding={() => {
+          setMessage("");
+          setPage("landing");
+        }}
+        onGoToAdminLogin={() => {
+          setMessage("");
+          setPage("login_admin");
+        }}
+        handleRegister={handleRegister}
+        name={name}
+        setName={setName}
+        email={email}
+        setEmail={setEmail}
+        password={password}
+        setPassword={setPassword}
+        confirmPassword={confirmPassword}
+        setConfirmPassword={setConfirmPassword}
+        showPassword={showPassword}
+        setShowPassword={setShowPassword}
+        showConfirmPassword={showConfirmPassword}
+        setShowConfirmPassword={setShowConfirmPassword}
+        patientAge={patientAge}
+        setPatientAge={setPatientAge}
+        patientGender={patientGender}
+        setPatientGender={setPatientGender}
+        medicalHistory={medicalHistory}
+        setMedicalHistory={setMedicalHistory}
+        previousSkinTreatments={previousSkinTreatments}
+        setPreviousSkinTreatments={setPreviousSkinTreatments}
+        currentMedications={currentMedications}
+        setCurrentMedications={setCurrentMedications}
+        loading={loading}
+        message={message}
+      />
     );
   }
 
@@ -3391,1006 +3210,106 @@ function App() {
   // ---------------- MAIN DASHBOARD ----------------
 
   return (
-    <div className="app-layout">
-      <aside className="sidebar">
-        <div
-          className="brand clickable-brand"
-          onClick={() => {
-            setMessage("");
-            setPage("landing");
-          }}
-          title="Return to Main Dashboard"
-        >
-          <img src="/dermai-icon.svg" alt="DermAI Logo" className="brand-logo-img" />
-          <div className="brand-text-col">
-            <span className="brand-title">DermAI</span>
-            <span className="brand-sub">Clinical Intelligence</span>
-          </div>
-        </div>
+    <DashboardShell
+      user={user}
+      activePage={activePage === "Dashboard" ? "Overview" : activePage}
+      navigation={navigation}
+      onSelectPage={(item) => {
+        setActivePage(item);
+        setMessage("");
+        if (item === "Clinician Approvals" || item === "Clinician Management") {
+          loadPendingClinicians();
+        }
+        if (item === "Pending Reviews") {
+          setClinicianCaseFilter("pending");
+        } else if (item === "Patient Cases") {
+          setClinicianCaseFilter("all");
+        }
+      }}
+      onReturnLanding={() => {
+        setMessage("");
+        setPage("landing");
+      }}
+      onSignOut={handleSignOut}
+      notifications={notifications}
+      notifTrayOpen={notifTrayOpen}
+      setNotifTrayOpen={setNotifTrayOpen}
+      markAllNotificationsRead={markAllNotificationsRead}
+      setNotifications={setNotifications}
+    >
+      {/* USER / PATIENT OVERVIEW */}
+      {(activePage === "Overview" || activePage === "Dashboard") && user?.role === "user" && (
+        <PatientDashboardView
+          user={user}
+          patientProfile={patientProfile}
+          dashboardData={dashboardData}
+          dashboardLoading={dashboardLoading}
+          setActivePage={setActivePage}
+          handleFileSelection={(file) =>
+            handleImageSelect({ target: { files: [file], value: "" } })
+          }
+          openCamera={startCamera}
+          exportCasePDF={exportCasePDF}
+          handleResendEmailReport={handleResendEmailReport}
+          editPatientProfile={editPatientProfile}
+        />
+      )}
 
-        <p className="nav-heading">
-          {user?.role?.toUpperCase()} WORKSPACE
-        </p>
+      {/* CLINICIAN OVERVIEW */}
+      {(activePage === "Overview" || activePage === "Dashboard") && user?.role === "clinician" && (
+        <ClinicianDashboardView
+          user={user}
+          dashboardData={dashboardData}
+          dashboardLoading={dashboardLoading}
+          setActivePage={setActivePage}
+          setClinicianCaseFilter={setClinicianCaseFilter}
+          setSelectedCase={setSelectedCase}
+          loadDashboard={loadDashboard}
+          token={token}
+          API_URL={API_URL}
+          setMessage={setMessage}
+        />
+      )}
 
-        {navigation.map((item) => (
-          <button
-            key={item}
-            className={`nav-item ${
-              activePage === item ? "active" : ""
-            }`}
-            onClick={() => {
-              setActivePage(item);
-              setMessage("");
-              if (item === "Clinician Approvals") loadPendingClinicians();
-              // DATA_PAGES useEffect above handles auto-loading on activePage change
-            }}
-          >
-            {item}
-          </button>
-        ))}
-
-        <div className="sidebar-bottom">
-          <div className="sidebar-user-badge">
-            <img src="/dermai-icon.svg" alt="DermAI" className="sidebar-user-avatar" />
-            <div className="sidebar-user-info">
-              <p className="sidebar-user-name">{user?.name}</p>
-              <span className="sidebar-user-role">{user?.role}</span>
-            </div>
-          </div>
-
-          <button
-            className="logout-button"
-            onClick={handleSignOut}
-          >
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      <main className="dashboard">
-        <header className="topbar">
-          <div className="topbar-left-group">
-            <button
-              type="button"
-              className="topbar-return-btn"
-              onClick={() => {
-                setMessage("");
-                setPage("landing");
-              }}
-              title="Return to Dashboard"
-              aria-label="Return to Dashboard"
-            >
-              <ArrowLeft size={16} />
-              <span>Return to Dashboard</span>
-            </button>
-            <div className="topbar-divider" />
-            <div>
-              <p className="eyebrow">DERMAI CLINICAL WORKSPACE • {user?.role?.toUpperCase()}</p>
-              <h2>{activePage}</h2>
-            </div>
-          </div>
-
-          <div className="topbar-right-controls">
-            <div className="system-live-pill" title="Backend API and Multimodal Model are active">
-              <span className="live-dot"></span>
-              <span>AI Online</span>
-            </div>
-
-            {/* Section 17 Notification Bell */}
-            <div className="notif-wrapper">
-              <button
-                type="button"
-                className="notif-bell-btn"
-                onClick={() => setNotifTrayOpen(!notifTrayOpen)}
-                aria-label="View notifications"
-                title="Notifications & Alerts"
-              >
-                🔔
-                {notifications.filter((n) => !n.read).length > 0 && (
-                  <span className="notif-counter-badge">
-                    {notifications.filter((n) => !n.read).length}
-                  </span>
-                )}
-              </button>
-
-              {notifTrayOpen && (
-                <div className="notif-dropdown-tray">
-                  <div className="notif-tray-header">
-                    <strong>Alerts & Notifications</strong>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button
-                        type="button"
-                        className="notif-header-link"
-                        onClick={markAllNotificationsRead}
-                      >
-                        Mark all read
-                      </button>
-                      <button
-                        type="button"
-                        className="notif-header-link"
-                        onClick={() => setNotifTrayOpen(false)}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="notif-tray-list">
-                    {notifications.length === 0 ? (
-                      <p className="notif-empty">No active notifications.</p>
-                    ) : (
-                      notifications.slice(0, 5).map((n) => (
-                        <div
-                          key={n.id}
-                          className={`notif-tray-item ${n.read ? "read" : "unread"}`}
-                          onClick={() => {
-                            setNotifications((prev) =>
-                              prev.map((item) => (item.id === n.id ? { ...item, read: true } : item))
-                            );
-                            setActivePage("Notifications & Alerts");
-                            setNotifTrayOpen(false);
-                          }}
-                        >
-                          <div className="notif-item-top">
-                            <span className={`notif-badge-pill pill-${n.level.toLowerCase()}`}>
-                              {n.level}
-                            </span>
-                            <span className="notif-time">{n.timestamp}</span>
-                          </div>
-                          <strong className="notif-title">{n.title}</strong>
-                          <p className="notif-msg">{n.message}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  <div className="notif-tray-footer">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActivePage("Notifications & Alerts");
-                        setNotifTrayOpen(false);
-                      }}
-                    >
-                      Open Full Alerts Center →
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className="user-avatar"
-              onClick={() => { setActivePage("Profile"); setMessage(""); }}
-              aria-label="Open profile"
-              title="Open Profile"
-            >
-              <img src="/dermai-icon.svg" alt="DermAI Profile" className="user-avatar-logo" />
-            </button>
-          </div>
-        </header>
-
-        {/* USER DASHBOARD */}
-
-        {activePage === "Dashboard" && user?.role === "user" && (
-          <div className="modern-dashboard-layout">
-            {/* 1. Hero Clinical Banner */}
-            <section className="dashboard-hero-banner">
-              <div className="hero-content">
-                <div className="hero-status-pill">
-                  <span className="live-pulse"></span>
-                  <span>AI Neural Engine Active • EfficientNet-B0</span>
-                </div>
-                <h1>Good day, {user.name} 👋</h1>
-                <p className="hero-description">
-                  Welcome to your clinical skin disease pre-screening workspace. Capture or upload mobile lesion photographs to run multimodal analysis, disease risk triage, and Grad-CAM visual explainability.
-                </p>
-                <div className="hero-actions">
-                  <button
-                    className="btn-hero-primary"
-                    onClick={() => setActivePage("New Analysis")}
-                  >
-                    ⚡ Start New Lesion Analysis
-                  </button>
-                  <button
-                    className="btn-hero-secondary"
-                    onClick={() => setActivePage("Reports")}
-                  >
-                    📑 View Diagnostic Reports
-                  </button>
-                  <button
-                    className="btn-hero-tertiary"
-                    onClick={() => setActivePage("Profile")}
-                  >
-                    👤 Profile: Age {patientProfile?.age ?? user?.age ?? 55} ({patientProfile?.gender ?? "Not specified"})
-                  </button>
-                </div>
-              </div>
-
-              <div className="hero-metrics-pill">
-                <div className="metric-row">
-                  <span className="metric-label">Model Architecture</span>
-                  <strong className="metric-val">Multimodal CNN + 64-dim MLP</strong>
-                </div>
-                <div className="metric-row">
-                  <span className="metric-label">Diagnostic Benchmark</span>
-                  <strong className="metric-val">PAD-UFES-20 (2,298 Cases)</strong>
-                </div>
-                <div className="metric-row">
-                  <span className="metric-label">Test Accuracy</span>
-                  <strong className="metric-val highlight-green">76.74% (Held-Out)</strong>
-                </div>
-                <div className="metric-row">
-                  <span className="metric-label">Explainability</span>
-                  <strong className="metric-val">Grad-CAM Class Activation</strong>
-                </div>
-              </div>
-            </section>
-
-            {/* 2. Key Metrics Grid */}
-            <div className="section-header-row">
-              <h3>Clinical Overview & History</h3>
-              <span className="section-subtitle">Real-time statistics from your recorded screenings</span>
-            </div>
-
-            <section className="stats-grid-enhanced">
-              <article className="enhanced-stat-card">
-                <div className="stat-icon-wrap icon-blue">🔬</div>
-                <div>
-                  <span className="stat-label">Total Screenings</span>
-                  <h2 className="stat-number">{dashboardData?.total_cases ?? 0}</h2>
-                  <p className="stat-sub">Recorded mobile cases</p>
-                </div>
-              </article>
-
-              <article className="enhanced-stat-card">
-                <div className="stat-icon-wrap icon-green">🎯</div>
-                <div>
-                  <span className="stat-label">AI Predictions Run</span>
-                  <h2 className="stat-number">{dashboardData?.total_predictions ?? 0}</h2>
-                  <p className="stat-sub">Multimodal evaluations</p>
-                </div>
-              </article>
-
-              <article className="enhanced-stat-card">
-                <div className="stat-icon-wrap icon-amber">🕒</div>
-                <div>
-                  <span className="stat-label">Latest Activity</span>
-                  <h2 className="stat-number stat-date">{dashboardData?.recent_activity ?? "No scans"}</h2>
-                  <p className="stat-sub">{dashboardData?.recent_activity ? "Last screening timestamp" : "Awaiting first case"}</p>
-                </div>
-              </article>
-
-              <article className="enhanced-stat-card">
-                <div className="stat-icon-wrap icon-teal">🧬</div>
-                <div>
-                  <span className="stat-label">Patient Calibration</span>
-                  <h2 className="stat-number stat-age">
-                    Age {patientProfile?.age ?? user?.age ?? 55}
-                  </h2>
-                  <p className="stat-sub">
-                    <button type="button" className="text-link-btn" onClick={() => setActivePage("Profile")}>
-                      Update Clinical Profile →
-                    </button>
-                  </p>
-                </div>
-              </article>
-            </section>
-
-            {/* 3. Recent Screenings Table */}
-            <section className="recent-cases-section">
-              <div className="recent-cases-header">
-                <div>
-                  <h4>Recent Analysis History</h4>
-                  <p>Detailed breakdown of your latest lesion submissions</p>
-                </div>
-                {(dashboardData?.cases || []).length > 0 && (
-                  <button
-                    className="btn-view-all"
-                    onClick={() => setActivePage("Reports")}
-                  >
-                    View All & Export →
-                  </button>
-                )}
-              </div>
-
-              {(dashboardData?.cases || []).length === 0 ? (
-                <div className="empty-cases-card">
-                  <div className="empty-icon">📷</div>
-                  <h5>No skin analyses recorded yet</h5>
-                  <p>Upload your first clear mobile photograph of a skin lesion to receive an instant multimodal prediction and explainability heatmap.</p>
-                  <button
-                    className="btn-start-first"
-                    onClick={() => setActivePage("New Analysis")}
-                  >
-                    + Submit Your First Image
-                  </button>
-                </div>
-              ) : (
-                <div className="dashboard-cases-table-wrap">
-                  <table className="dashboard-cases-table">
-                    <thead>
-                      <tr>
-                        <th>Case</th>
-                        <th>Date & Time</th>
-                        <th>Affected Region</th>
-                        <th>Predicted Finding</th>
-                        <th>Confidence</th>
-                        <th>Risk Stratification</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(dashboardData.cases.slice(0, 5)).map((c) => (
-                        <tr key={c.case_id}>
-                          <td>
-                            <div className="case-id-cell">
-                              {c.image_url ? (
-                                <img src={c.image_url} alt="" className="table-thumb" />
-                              ) : (
-                                <span className="table-thumb-placeholder">🔬</span>
-                              )}
-                              <strong>#{c.case_id}</strong>
-                            </div>
-                          </td>
-                          <td>{c.created_at || "—"}</td>
-                          <td>
-                            <span className="body-part-pill">{c.affected_body_part || "Not specified"}</span>
-                          </td>
-                          <td>
-                            <strong>{c.disease_name || c.predicted_class || "Processing"}</strong>
-                          </td>
-                          <td>
-                            {c.confidence != null ? (
-                              <div className="table-conf-bar">
-                                <div className="bar-track">
-                                  <div
-                                    className="bar-fill"
-                                    style={{ width: `${Math.min(c.confidence, 100)}%` }}
-                                  ></div>
-                                </div>
-                                <span>{c.confidence}%</span>
-                              </div>
-                            ) : "—"}
-                          </td>
-                          <td>
-                            {c.risk_level && (
-                              <span className={`risk-badge risk-${c.risk_level.toLowerCase().replace(/\s+/g, "-")}`}>
-                                {c.risk_level}
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            <div style={{ display: "flex", gap: "6px" }}>
-                              <button
-                                type="button"
-                                className="btn-table-action"
-                                onClick={() => {
-                                  exportCasePDF(c, c.image_url);
-                                }}
-                                title="Download PDF Report"
-                              >
-                                📄 PDF
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-table-action"
-                                style={{ background: "#ecfdf5", color: "#065f46", borderColor: "#a7f3d0" }}
-                                onClick={() => handleResendEmailReport(c.case_id)}
-                                title="Email Diagnostic Alert to Patient"
-                              >
-                                ✉️ Email
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </div>
+      {/* MEDICAL RESEARCHER WORKSPACE */}
+      {user?.role === "researcher" &&
+        ["Overview", "Dashboard", "Dataset & Cohort", "Disease Analytics", "Anonymized Cases", "Research Export"].includes(activePage) && (
+          <ResearcherDashboardView
+            user={user}
+            dashboardData={dashboardData}
+            dashboardLoading={dashboardLoading}
+            activePage={activePage}
+            setActivePage={setActivePage}
+            loadDashboard={loadDashboard}
+          />
         )}
 
-        {/* CLINICIAN DASHBOARD */}
-
-        {activePage === "Dashboard" && user?.role === "clinician" && (
-          <div className="modern-dashboard-layout">
-            {/* 1. Clinical Reviewer Hero Banner */}
-            <section className="dashboard-hero-banner clinician-banner">
-              <div className="hero-content">
-                <div className="hero-status-pill">
-                  <span className="live-pulse"></span>
-                  <span>Accredited Clinical Decision Support Console • Multimodal Active</span>
-                </div>
-                <h1>Welcome, Dr. {user.name} 🩺</h1>
-                <p className="hero-description">
-                  Diagnostic triage workspace for reviewing patient lesion submissions, inspecting Grad-CAM attention saliency maps, and issuing verified clinical reports.
-                </p>
-                <div className="hero-actions">
-                  <button
-                    className="btn-hero-primary"
-                    onClick={() => {
-                      setClinicianCaseFilter("pending");
-                      setActivePage("Total Cases");
-                    }}
-                  >
-                    📋 Review Triage Queue ({dashboardData?.pending_reviews ?? 0} Pending)
-                  </button>
-                  <button
-                    className="btn-hero-secondary"
-                    onClick={() => {
-                      setClinicianCaseFilter("high_risk");
-                      setActivePage("Total Cases");
-                    }}
-                  >
-                    🚨 High-Risk Cases ({dashboardData?.high_risk_cases ?? 0})
-                  </button>
-                  <button
-                    className="btn-hero-tertiary"
-                    onClick={() => setActivePage("ML Analytics")}
-                  >
-                    📊 Model Telemetry & Benchmarks →
-                  </button>
-                </div>
-              </div>
-
-              <div className="hero-metrics-pill">
-                <div className="metric-row">
-                  <span className="metric-label">Model Architecture</span>
-                  <strong className="metric-val">Multimodal CNN + 64-dim MLP</strong>
-                </div>
-                <div className="metric-row">
-                  <span className="metric-label">Held-Out Benchmark</span>
-                  <strong className="metric-val">PAD-UFES-20 (2,298 Cases)</strong>
-                </div>
-                <div className="metric-row">
-                  <span className="metric-label">Diagnostic Agreement</span>
-                  <strong className="metric-val highlight-green">76.74% Accuracy</strong>
-                </div>
-                <div className="metric-row">
-                  <span className="metric-label">Explainability</span>
-                  <strong className="metric-val">Grad-CAM Class Activation</strong>
-                </div>
-              </div>
-            </section>
-
-            {/* 2. Clinical KPI Metrics Grid */}
-            <div className="section-header-row">
-              <h3>Clinical Overview & Triage Metrics</h3>
-              <span className="section-subtitle">Real-time status of diagnostic evaluations across your network</span>
-            </div>
-
-            <section className="stats-grid-enhanced">
-              <article
-                className="enhanced-stat-card"
-                style={{ cursor: "pointer" }}
-                onClick={() => {
-                  setClinicianCaseFilter("all");
-                  setActivePage("Total Cases");
-                }}
-              >
-                <div className="stat-icon-wrap icon-blue">🔬</div>
-                <div>
-                  <span className="stat-label">Total Screenings</span>
-                  <h2 className="stat-number">{dashboardData?.total_cases ?? 0}</h2>
-                  <p className="stat-sub">Recorded clinical cases →</p>
-                </div>
-              </article>
-
-              <article
-                className="enhanced-stat-card"
-                style={{ cursor: "pointer" }}
-                onClick={() => {
-                  setClinicianCaseFilter("pending");
-                  setActivePage("Total Cases");
-                }}
-              >
-                <div className="stat-icon-wrap icon-amber">⏳</div>
-                <div>
-                  <span className="stat-label">Pending Reviews</span>
-                  <h2 className="stat-number" style={{ color: (dashboardData?.pending_reviews || 0) > 0 ? "#d97706" : "inherit" }}>
-                    {dashboardData?.pending_reviews ?? 0}
-                  </h2>
-                  <p className="stat-sub">Awaiting specialist review →</p>
-                </div>
-              </article>
-
-              <article
-                className="enhanced-stat-card"
-                style={{ cursor: "pointer" }}
-                onClick={() => {
-                  setClinicianCaseFilter("high_risk");
-                  setActivePage("Total Cases");
-                }}
-              >
-                <div className="stat-icon-wrap icon-red">🚨</div>
-                <div>
-                  <span className="stat-label">High Malignancy Risk</span>
-                  <h2 className="stat-number" style={{ color: (dashboardData?.high_risk_cases || 0) > 0 ? "#dc2626" : "inherit" }}>
-                    {dashboardData?.high_risk_cases ?? 0}
-                  </h2>
-                  <p className="stat-sub">Require urgent clinical triage →</p>
-                </div>
-              </article>
-
-              <article
-                className="enhanced-stat-card"
-                style={{ cursor: "pointer" }}
-                onClick={() => setActivePage("ML Analytics")}
-              >
-                <div className="stat-icon-wrap icon-teal">🎯</div>
-                <div>
-                  <span className="stat-label">AI Diagnostic Scope</span>
-                  <h2 className="stat-number">6 Conditions</h2>
-                  <p className="stat-sub">View confusion matrix & ROC →</p>
-                </div>
-              </article>
-            </section>
-
-            {/* 3. Triage Cases Queue Table */}
-            <section className="recent-cases-section">
-              <div className="recent-cases-header">
-                <div>
-                  <h4>Prioritized Clinical Triage Queue</h4>
-                  <p>Recent mobile lesion cases submitted for specialist evaluation</p>
-                </div>
-                <button
-                  className="btn-view-all"
-                  onClick={() => {
-                    setClinicianCaseFilter("all");
-                    setActivePage("Total Cases");
-                  }}
-                >
-                  View All Cases ({dashboardData?.total_cases ?? 0}) →
-                </button>
-              </div>
-
-              {(dashboardData?.cases || []).length === 0 ? (
-                <div className="empty-cases-card">
-                  <div className="empty-icon">🩺</div>
-                  <h5>No clinical cases in queue</h5>
-                  <p>When patients submit lesion photographs for assessment, cases will appear here for clinical review and verification.</p>
-                </div>
-              ) : (
-                <div className="dashboard-cases-table-wrap">
-                  <table className="dashboard-cases-table">
-                    <thead>
-                      <tr>
-                        <th>Case ID</th>
-                        <th>Patient Info</th>
-                        <th>Submission Time</th>
-                        <th>Affected Region</th>
-                        <th>AI Finding</th>
-                        <th>Confidence</th>
-                        <th>Risk Level</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(dashboardData.cases.slice(0, 5)).map((c) => (
-                        <tr key={c.case_id}>
-                          <td>
-                            <div className="case-id-cell">
-                              {c.image_url ? (
-                                <img src={c.image_url} alt="" className="table-thumb" />
-                              ) : (
-                                <span className="table-thumb-placeholder">🔬</span>
-                              )}
-                              <strong>#{c.case_id}</strong>
-                            </div>
-                          </td>
-                          <td>
-                            <strong>{c.patient_name || "Patient"}</strong>
-                            <div style={{ fontSize: "12px", color: "#64748b" }}>
-                              {c.age ? `Age ${c.age}` : ""} {c.gender ? `(${c.gender})` : ""}
-                            </div>
-                          </td>
-                          <td>{c.created_at || "—"}</td>
-                          <td>
-                            <span className="body-part-pill">{c.affected_body_part || "Not specified"}</span>
-                          </td>
-                          <td>
-                            <strong>{c.disease_name || c.predicted_class || "Processing"}</strong>
-                          </td>
-                          <td>
-                            {c.confidence != null ? (
-                              <div className="table-conf-bar">
-                                <div className="bar-track">
-                                  <div
-                                    className="bar-fill"
-                                    style={{ width: `${Math.min(c.confidence, 100)}%` }}
-                                  ></div>
-                                </div>
-                                <span>{c.confidence}%</span>
-                              </div>
-                            ) : "—"}
-                          </td>
-                          <td>
-                            {c.risk_level && (
-                              <span className={`risk-badge risk-${c.risk_level.toLowerCase().replace(/\s+/g, "-")}`}>
-                                {c.risk_level}
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            <span className={`status-pill status-${c.status || "pending"}`}>
-                              {c.status === "reviewed" ? "✓ Verified" : "⏳ Pending"}
-                            </span>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn-table-action"
-                              onClick={() => {
-                                setSelectedCase(c);
-                                setActivePage("Total Cases");
-                              }}
-                              title="Review Case"
-                            >
-                              Inspect →
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </div>
+      {/* ML ENGINEER WORKSPACE */}
+      {user?.role === "ml_engineer" &&
+        ["Overview", "Dashboard", "Model Telemetry", "Architecture Benchmarks", "Inference Monitor", "Grad-CAM & XAI"].includes(activePage) && (
+          <MLEngineerDashboardView
+            user={user}
+            dashboardData={dashboardData}
+            dashboardLoading={dashboardLoading}
+            activePage={activePage}
+            setActivePage={setActivePage}
+            loadDashboard={loadDashboard}
+          />
         )}
 
-        {/* ADMIN DASHBOARD */}
-
-        {activePage === "Dashboard" &&
-          user?.role === "admin" && (
-            <div className="user-dashboard-wrapper">
-              {/* 1. Executive Admin Hero Banner */}
-              <section className="admin-hero-banner">
-                <div className="admin-hero-top">
-                  <div className="admin-badges-wrap">
-                    <span className="admin-role-pill">
-                      🛡️ Administrator Platform Hub
-                    </span>
-                    <span className="admin-status-pill">
-                      <span className="admin-pulse-dot" />
-                      Production Cluster Online · Multimodal Model Active
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="admin-hero-refresh-btn"
-                    onClick={loadDashboard}
-                    disabled={dashboardLoading}
-                  >
-                    {dashboardLoading ? "Refreshing…" : "🔄 Refresh Data"}
-                  </button>
-                </div>
-
-                <div className="admin-hero-body">
-                  <div className="admin-hero-text">
-                    <h1>Welcome, {user.name}</h1>
-                    <p>
-                      Supervise platform diagnostic volume, audit registered clinical accounts, inspect multimodal neural performance, and manage clinician approvals.
-                    </p>
-                  </div>
-
-                  <div className="admin-hero-actions">
-                    <button
-                      type="button"
-                      className="btn-hero-primary"
-                      onClick={() => setActivePage("ML Analytics")}
-                    >
-                      📊 Model Analytics Suite →
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-hero-secondary"
-                      onClick={() => setActivePage("Clinician Approvals")}
-                    >
-                      🩺 Review Clinicians ({dashboardData?.pending_clinicians_count ?? 0})
-                    </button>
-                  </div>
-                </div>
-
-                <div className="admin-stats-grid">
-                  <div className="admin-stat-cell">
-                    <div className="admin-stat-label">
-                      <span>1. Train Accuracy</span>
-                      <span style={{ color: "#34d399", fontSize: "0.85rem" }}>★ Peak</span>
-                    </div>
-                    <div className="admin-stat-value" style={{ color: "#34d399" }}>98.07%</div>
-                    <div className="admin-stat-sub">Multimodal Convergence</div>
-                  </div>
-
-                  <div className="admin-stat-cell">
-                    <div className="admin-stat-label">
-                      <span>2. Val Accuracy</span>
-                      <span style={{ color: "#a7f3d0", fontSize: "0.85rem" }}>Optimal</span>
-                    </div>
-                    <div className="admin-stat-value">77.55%</div>
-                    <div className="admin-stat-sub">Cross-Validation Peak</div>
-                  </div>
-
-                  <div className="admin-stat-cell">
-                    <div className="admin-stat-label">
-                      <span>3. Test Accuracy</span>
-                      <span style={{ color: "#a7f3d0", fontSize: "0.85rem" }}>Holdout</span>
-                    </div>
-                    <div className="admin-stat-value">76.74%</div>
-                    <div className="admin-stat-sub">PAD-UFES-20 Benchmark</div>
-                  </div>
-
-                  <div className="admin-stat-cell">
-                    <div className="admin-stat-label">
-                      <span>4. Clinical Scope</span>
-                      <span style={{ color: "#a7f3d0", fontSize: "0.85rem" }}>6 Classes</span>
-                    </div>
-                    <div className="admin-stat-value">2,298</div>
-                    <div className="admin-stat-sub">EfficientNet-B0 Backbone</div>
-                  </div>
-                </div>
-              </section>
-
-              {/* 2. Platform KPI Metrics Grid */}
-              <div className="section-header-row">
-                <h3>Core Platform Metrics</h3>
-                <span className="section-subtitle">Real-time telemetry and user statistics</span>
-              </div>
-
-              <section className="stats-grid-enhanced">
-                <article
-                  className="enhanced-stat-card"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => setActivePage("Registered Users")}
-                >
-                  <div className="stat-icon-wrap icon-blue">👥</div>
-                  <div>
-                    <span className="stat-label">Total Accounts</span>
-                    <h2 className="stat-number">{dashboardData?.total_users ?? 0}</h2>
-                    <p className="stat-sub">Manage registered users →</p>
-                  </div>
-                </article>
-
-                <article
-                  className="enhanced-stat-card"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => setActivePage("Total Analyses")}
-                >
-                  <div className="stat-icon-wrap icon-emerald">⚡</div>
-                  <div>
-                    <span className="stat-label">Total Analyses</span>
-                    <h2 className="stat-number">{dashboardData?.total_analyses ?? 0}</h2>
-                    <p className="stat-sub">AI screenings executed →</p>
-                  </div>
-                </article>
-
-                <article
-                  className="enhanced-stat-card"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => setActivePage("Clinician Approvals")}
-                >
-                  <div className="stat-icon-wrap icon-amber">🩺</div>
-                  <div>
-                    <span className="stat-label">Pending Verification</span>
-                    <h2 className="stat-number" style={{ color: (dashboardData?.pending_clinicians_count || 0) > 0 ? "#d97706" : "inherit" }}>
-                      {dashboardData?.pending_clinicians_count ?? 0}
-                    </h2>
-                    <p className="stat-sub">Clinician approvals →</p>
-                  </div>
-                </article>
-
-                <article
-                  className="enhanced-stat-card"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => setActivePage("Platform Health")}
-                >
-                  <div className="stat-icon-wrap icon-teal">🛡️</div>
-                  <div>
-                    <span className="stat-label">Platform Status</span>
-                    <h2 className="stat-number" style={{ fontSize: "1.35rem", color: "#0d9488" }}>
-                      {dashboardData?.model_info?.status === "loaded" ? "✓ Online" : "—"}
-                    </h2>
-                    <p className="stat-sub">EfficientNet-B0 Model →</p>
-                  </div>
-                </article>
-              </section>
-
-              {/* 3. Administrative Quick Navigation Grid */}
-              <div className="section-header-row">
-                <h3>Administrative Controls</h3>
-                <span className="section-subtitle">Direct shortcuts to system modules</span>
-              </div>
-
-              <section className="admin-actions-grid">
-                <div
-                  className="admin-action-card"
-                  onClick={() => setActivePage("Registered Users")}
-                >
-                  <div>
-                    <div className="admin-card-icon icon-blue">👥</div>
-                    <h5>User Directory</h5>
-                    <p>Audit user accounts, assign roles (Admin / Clinician / User), and oversee platform security permissions.</p>
-                  </div>
-                  <span className="admin-card-cta">Manage Users →</span>
-                </div>
-
-                <div
-                  className="admin-action-card"
-                  onClick={() => setActivePage("Clinician Approvals")}
-                >
-                  <div>
-                    <div className="admin-card-icon icon-amber">🩺</div>
-                    <h5>Clinician Verifications</h5>
-                    <p>Review medical license credentials, verify dermatology practitioners, and grant clinical access.</p>
-                  </div>
-                  <span className="admin-card-cta">
-                    Review Pending ({(dashboardData?.pending_clinicians_count ?? 0)}) →
-                  </span>
-                </div>
-
-                <div
-                  className="admin-action-card"
-                  onClick={() => setActivePage("ML Analytics")}
-                >
-                  <div>
-                    <div className="admin-card-icon icon-emerald">📊</div>
-                    <h5>ML Analytics & Benchmark</h5>
-                    <p>Examine the 4-architecture evaluation matrix, ROC curves, metadata fusion layers, and Grad-CAM maps.</p>
-                  </div>
-                  <span className="admin-card-cta">Explore Benchmark →</span>
-                </div>
-
-                <div
-                  className="admin-action-card"
-                  onClick={() => setActivePage("Total Analyses")}
-                >
-                  <div>
-                    <div className="admin-card-icon icon-purple">📈</div>
-                    <h5>Diagnostic Volume</h5>
-                    <p>Track real-time disease distribution, clinical frequency breakdown across 6 lesion types, and telemetry.</p>
-                  </div>
-                  <span className="admin-card-cta">View Analytics →</span>
-                </div>
-              </section>
-
-              {/* 4. Recent Accounts & Disease Distribution Split View */}
-              <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "20px", marginTop: "10px" }}>
-                {/* Recent Registered Users */}
-                <section className="recent-cases-section">
-                  <div className="recent-cases-header">
-                    <div>
-                      <h4 style={{ margin: "0 0 4px 0", fontSize: "1.1rem", color: "#0f172a" }}>Recent Registered Accounts</h4>
-                      <p style={{ margin: 0, fontSize: "0.85rem", color: "#64748b" }}>Latest users onboarded to the DermAI clinical network</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-view-all"
-                      onClick={() => setActivePage("Registered Users")}
-                    >
-                      View All →
-                    </button>
-                  </div>
-
-                  {(dashboardData?.users || []).length === 0 ? (
-                    <p style={{ color: "#94a3b8", textAlign: "center", padding: "20px" }}>No registered users found.</p>
-                  ) : (
-                    <div className="dashboard-cases-table-wrap">
-                      <table className="dashboard-cases-table">
-                        <thead>
-                          <tr>
-                            <th>User</th>
-                            <th>Role</th>
-                            <th>Status</th>
-                            <th>Joined</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(dashboardData.users.slice(0, 5)).map((u) => (
-                            <tr key={u.user_id}>
-                              <td>
-                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                                  <div style={{
-                                    width: "32px",
-                                    height: "32px",
-                                    borderRadius: "50%",
-                                    background: "#e0f2fe",
-                                    color: "#0369a1",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    fontWeight: 700,
-                                    fontSize: "0.85rem"
-                                  }}>
-                                    {u.name?.charAt(0).toUpperCase() || "U"}
-                                  </div>
-                                  <div>
-                                    <strong style={{ display: "block", fontSize: "0.88rem", color: "#0f172a" }}>{u.name}</strong>
-                                    <small style={{ color: "#64748b", fontSize: "0.78rem" }}>{u.email}</small>
-                                  </div>
-                                </div>
-                              </td>
-                              <td>
-                                <span className={`risk-badge risk-${u.role === "admin" ? "high-risk" : u.role === "clinician" ? "moderate-risk" : "low-risk"}`}>
-                                  {u.role}
-                                </span>
-                              </td>
-                              <td>
-                                <span style={{
-                                  fontSize: "0.76rem",
-                                  fontWeight: 600,
-                                  color: u.is_approved ? "#059669" : "#d97706",
-                                  background: u.is_approved ? "#ecfdf5" : "#fffbeb",
-                                  padding: "3px 8px",
-                                  borderRadius: "6px"
-                                }}>
-                                  {u.is_approved ? "✓ Approved" : "⏳ Pending"}
-                                </span>
-                              </td>
-                              <td style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                                {u.created_at ? u.created_at.split("T")[0] : "—"}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </section>
-
-                {/* Disease Distribution Preview */}
-                <section className="recent-cases-section">
-                  <div className="recent-cases-header">
-                    <div>
-                      <h4 style={{ margin: "0 0 4px 0", fontSize: "1.1rem", color: "#0f172a" }}>Screening Distribution</h4>
-                      <p style={{ margin: 0, fontSize: "0.85rem", color: "#64748b" }}>Clinical cases diagnosed by AI across classes</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-view-all"
-                      onClick={() => setActivePage("Total Analyses")}
-                    >
-                      Details →
-                    </button>
-                  </div>
-
-                  {Object.keys(dashboardData?.disease_distribution || {}).length === 0 ? (
-                    <p style={{ color: "#94a3b8", textAlign: "center", padding: "20px" }}>No predictions recorded yet.</p>
-                  ) : (
-                    <div className="prob-bars-list" style={{ marginTop: "10px" }}>
-                      {Object.entries(dashboardData.disease_distribution)
-                        .sort((a, b) => b[1] - a[1])
-                        .slice(0, 6)
-                        .map(([cls, count]) => {
-                          const total = Object.values(dashboardData.disease_distribution).reduce(
-                            (s, v) => s + v, 0
-                          );
-                          const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-                          return (
-                            <div key={cls} className="prob-bar-row">
-                              <div className="prob-labels">
-                                <span style={{ fontSize: "0.82rem" }}>
-                                  <strong style={{ color: "#0f766e" }}>{cls}</strong> — {DISEASE_NAMES_MAP[cls] || cls}
-                                </span>
-                                <span style={{ fontWeight: 700, fontSize: "0.82rem" }}>{count} ({pct}%)</span>
-                              </div>
-                              <div className="prob-bar-track">
-                                <div className="prob-bar-fill" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #0d9488, #10b981)" }} />
-                              </div>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  )}
-                </section>
-              </div>
-            </div>
-          )}
+      {/* ADMIN OVERVIEW */}
+      {(activePage === "Overview" || activePage === "Dashboard") && user?.role === "admin" && (
+        <AdminDashboardView
+          user={user}
+          dashboardData={dashboardData}
+          dashboardLoading={dashboardLoading}
+          setActivePage={setActivePage}
+          loadDashboard={loadDashboard}
+          loadPendingClinicians={loadPendingClinicians}
+          handleUpdateUserRole={adminUpdateRole}
+          handleApproveClinician={approveClinician}
+        />
+      )}
 
         {/* NEW IMAGE ANALYSIS */}
 
@@ -4837,7 +3756,7 @@ function App() {
             </section>
           )}
 
-        {activePage === "Clinician Approvals" && user?.role === "admin" && (
+        {(activePage === "Clinician Approvals" || activePage === "Clinician Management") && user?.role === "admin" && (
           <section className="info-panel">
             <h3>Clinician Registration Requests</h3>
             <p>Review clinician accounts and approve access to DermAI.</p>
@@ -4953,7 +3872,7 @@ function App() {
         )}
 
         {/* ---- USER: Prediction History (chronological list) ---- */}
-        {activePage === "Prediction History" && user?.role === "user" && (
+        {(activePage === "Prediction History" || activePage === "Analysis History") && user?.role === "user" && (
           <section className="info-panel">
             <h3>Prediction History</h3>
             <button type="button" onClick={loadDashboard} disabled={dashboardLoading}>
@@ -4996,7 +3915,7 @@ function App() {
         )}
 
         {/* ---- USER: Reports (PDF, CSV, JSON export per case) ---- */}
-        {activePage === "Reports" && user?.role === "user" && (
+        {(activePage === "Reports" || activePage === "My Reports") && user?.role === "user" && (
           <section className="info-panel">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px", marginBottom: "16px" }}>
               <div>
@@ -5183,7 +4102,7 @@ function App() {
              ============================================================ */}
 
         {/* Clinician: Total Cases & Review Queue */}
-        {["Total Cases", "Cases Requiring Review", "Recent Cases"].includes(activePage) &&
+        {["Total Cases", "Patient Cases", "Pending Reviews", "Cases Requiring Review", "Recent Cases"].includes(activePage) &&
           user?.role === "clinician" && (
             <section className="info-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
@@ -5463,8 +4382,9 @@ function App() {
         )}
 
         {/* ML Analytics & Model Benchmark Dashboard (Admin & Clinician) */}
-        {((activePage === "ML Analytics" && user?.role === "admin") ||
-          (activePage === "Model Performance" && user?.role === "clinician")) && (
+        {(((activePage === "ML Analytics" || activePage === "Analytics") && user?.role === "admin") ||
+          (activePage === "Model Performance" && user?.role === "clinician") ||
+          (activePage === "Clinical Reports" && user?.role === "clinician")) && (
           <section className="info-panel ml-structured-dashboard">
             {/* Executive Hero Banner */}
             <div className="ml-overview-hero">
@@ -5934,7 +4854,7 @@ function App() {
              ============================================================ */}
 
         {/* Admin: Registered Users */}
-        {activePage === "Registered Users" && user?.role === "admin" && (
+        {(activePage === "Registered Users" || activePage === "User Management") && user?.role === "admin" && (
           <section className="info-panel">
             <h3>Registered Users</h3>
             <button type="button" onClick={loadDashboard} disabled={dashboardLoading}>
@@ -5975,7 +4895,7 @@ function App() {
         )}
 
         {/* Admin: Total Analyses & Platform Activity */}
-        {["Total Analyses", "Model Usage", "System Activity", "Prediction Statistics"].includes(activePage) &&
+        {["Total Analyses", "Analysis Management", "Model Usage", "System Activity", "Activity Logs", "Prediction Statistics"].includes(activePage) &&
           user?.role === "admin" && (
             <section className="info-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "20px", flexWrap: "wrap", gap: "12px" }}>
@@ -6097,6 +5017,24 @@ function App() {
         )}
 
         {/* ============================================================
+             SETTINGS PAGE (all roles)
+             ============================================================ */}
+
+        {activePage === "Settings" && (
+          <SettingsView
+            user={user}
+            onEditProfile={editPatientProfile}
+            onOpenNotifications={() => setActivePage("Notifications & Alerts")}
+            onGoToPasswordReset={() => {
+              setOtpError("");
+              setOtpMessage("");
+              setOtpStep(1);
+              setPage("forgot");
+            }}
+          />
+        )}
+
+        {/* ============================================================
              PROFILE PAGE (all roles)
              ============================================================ */}
 
@@ -6138,7 +5076,7 @@ function App() {
                 )}
               </div>
             )}
-            {(user?.role === "clinician" || user?.role === "admin") && (
+            {(user?.role === "clinician" || user?.role === "admin" || user?.role === "researcher" || user?.role === "ml_engineer") && (
               <div className="clinician-profile-card">
                 <div className="profile-avatar-large">
                   <img src="/dermai-icon.svg" alt="DermAI Profile" className="profile-large-logo" />
@@ -6146,9 +5084,24 @@ function App() {
                 <div>
                   <h4 style={{ margin: "0 0 6px 0", fontSize: "1.3rem", color: "#0b554d" }}>{user.name}</h4>
                   <p style={{ margin: "0 0 4px 0", color: "#64748b" }}><strong>Email:</strong> {user.email}</p>
-                  <p style={{ margin: "0 0 6px 0", textTransform: "capitalize" }}><strong>Role:</strong> {user.role === "admin" ? "System Administrator" : "Certified Clinician / Dermatologist"}</p>
+                  <p style={{ margin: "0 0 6px 0", textTransform: "capitalize" }}>
+                    <strong>Role:</strong>{" "}
+                    {user.role === "admin"
+                      ? "System Administrator"
+                      : user.role === "researcher"
+                      ? "Medical Researcher"
+                      : user.role === "ml_engineer"
+                      ? "ML Engineer"
+                      : "Certified Clinician / Dermatologist"}
+                  </p>
                   <span className="profile-role-badge">
-                    {user.role === "admin" ? "🛡️ Administrator Access" : "🩺 Licensed Clinical Access"}
+                    {user.role === "admin"
+                      ? "🛡️ Administrator Access"
+                      : user.role === "researcher"
+                      ? "🔬 Clinical Research Access"
+                      : user.role === "ml_engineer"
+                      ? "🤖 MLOps & Model Engineering Access"
+                      : "🩺 Licensed Clinical Access"}
                   </span>
                 </div>
               </div>
@@ -6156,12 +5109,7 @@ function App() {
           </section>
         )}
 
-        <footer className="dashboard-footer">
-          DermAI provides preliminary AI-assisted analysis only.
-          It does not replace professional medical diagnosis.
-        </footer>
-      </main>
-    </div>
+    </DashboardShell>
   );
 }
 
