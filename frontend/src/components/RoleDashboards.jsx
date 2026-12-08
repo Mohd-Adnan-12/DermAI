@@ -1674,8 +1674,6 @@ export function ResearcherDashboardView({
             value={dashboardData?.total_cases ?? 0}
             subtext="De-identified clinical records"
             tone="blue"
-            onClick={() => setActivePage("Anonymized Cases")}
-            actionLabel="Browse"
           />
           <StatCard
             icon={CheckCircle2}
@@ -1705,8 +1703,7 @@ export function ResearcherDashboardView({
 
       {(activePage === "Overview" ||
         activePage === "Dashboard" ||
-        activePage === "Disease Analytics" ||
-        activePage === "Dataset & Cohort") && (
+        activePage === "Disease Analytics") && (
         <section className="saas-two-col-grid">
           <article className="saas-card">
             <div className="saas-card-header">
@@ -1739,10 +1736,7 @@ export function ResearcherDashboardView({
       )}
 
       {(activePage === "Overview" ||
-        activePage === "Dashboard" ||
-        activePage === "Anonymized Cases" ||
-        activePage === "Research Export" ||
-        activePage === "Dataset & Cohort") && (
+        activePage === "Dashboard") && (
         <section className="saas-card">
           <div className="saas-card-header wrap">
             <div>

@@ -1832,10 +1832,7 @@ function App() {
 
   const researcherNavigation = [
     "Overview",
-    "Dataset & Cohort",
     "Disease Analytics",
-    "Anonymized Cases",
-    "Research Export",
     "Profile",
     "Settings",
   ];
@@ -3271,7 +3268,7 @@ function App() {
 
       {/* MEDICAL RESEARCHER WORKSPACE */}
       {user?.role === "researcher" &&
-        ["Overview", "Dashboard", "Dataset & Cohort", "Disease Analytics", "Anonymized Cases", "Research Export"].includes(activePage) && (
+        ["Overview", "Dashboard", "Disease Analytics"].includes(activePage) && (
           <ResearcherDashboardView
             user={user}
             dashboardData={dashboardData}
