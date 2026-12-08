@@ -170,7 +170,7 @@ export function DonutChart({ distribution = {}, emptyMessage = "No screening dat
         </svg>
         <div className="saas-donut-center">
           <strong>{total}</strong>
-          <span>Cases</span>
+          <span>Total Scans</span>
         </div>
       </div>
 

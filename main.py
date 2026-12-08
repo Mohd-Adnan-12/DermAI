@@ -1393,7 +1393,7 @@ def register(data: RegisterRequest):
         )
 
     hashed_password = password_hash.hash(data.password)
-    is_approved = data.role in {"user", "researcher", "ml_engineer"}
+    is_approved = True
 
     try:
         with get_connection() as conn:

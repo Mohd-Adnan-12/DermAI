@@ -1190,13 +1190,10 @@ export function AdminDashboardView({
           <button
             type="button"
             className="saas-btn-primary"
-            onClick={() => {
-              loadPendingClinicians?.();
-              setActivePage("Clinician Management");
-            }}
+            onClick={() => setActivePage("Analytics")}
           >
-            <UserCheck size={16} />
-            <span>Clinician Approvals ({pendingCliniciansCount})</span>
+            <Cpu size={16} />
+            <span>ML Analytics Suite</span>
           </button>
           <button
             type="button"
@@ -1228,13 +1225,10 @@ export function AdminDashboardView({
             icon={Stethoscope}
             label="Total Clinicians"
             value={totalClinicians}
-            subtext={`${pendingCliniciansCount} pending approval`}
+            subtext="Direct clinical access enabled"
             tone="teal"
-            onClick={() => {
-              loadPendingClinicians?.();
-              setActivePage("Clinician Management");
-            }}
-            actionLabel="Review"
+            onClick={() => setActivePage("User Management")}
+            actionLabel="Directory"
           />
           <StatCard
             icon={Activity}
@@ -1242,8 +1236,8 @@ export function AdminDashboardView({
             value={dashboardData?.total_analyses ?? 0}
             subtext="AI screenings executed"
             tone="amber"
-            onClick={() => setActivePage("Analysis Management")}
-            actionLabel="Inspect"
+            onClick={() => setActivePage("Analytics")}
+            actionLabel="Analytics"
           />
           <StatCard
             icon={CheckCircle2}
