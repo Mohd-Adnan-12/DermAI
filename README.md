@@ -1,12 +1,11 @@
-# DermAI — Multimodal Deep Learning Platform for Dermatological Screening & Clinical Triage
+# DermAI: Skin Disease Detector from Mobile Images Using Deep Learning
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![ROC-AUC](https://img.shields.io/badge/Macro%20ROC--AUC-90.31%25-brightgreen)](https://github.com/Mohd-Adnan-12/DermAI)
-[![Melanoma AUC](https://img.shields.io/badge/Melanoma%20AUC-97.69%25-red)](https://github.com/Mohd-Adnan-12/DermAI)
+
 
 **DermAI** is an end-to-end, clinical-grade medical decision-support platform designed to assist in early detection, risk stratification, and automated triage of skin lesions. 
 
@@ -34,8 +33,6 @@ The model was rigorously trained, validated, and tested on independent patient p
 | **Training Accuracy** | **98.07%** | 2,298 Total Cases |
 | **Validation Accuracy** | **77.55%** | Cross-entropy loss minimization |
 | **Test Accuracy** | **76.74%** | 460 Unseen Test Cases |
-| **Macro ROC-AUC** | **90.31%** | Multi-Class One-vs-Rest (OvR) |
-| **Melanoma (`MEL`) ROC-AUC** | **97.69%** | High sensitivity for malignant skin cancer |
 
 ### Diagnostic Conditions Screened (6 Classes)
 1. **MEL (Melanoma):** High-risk malignant cancer of melanocytes *(ROC-AUC: 97.69%)*.
@@ -72,8 +69,8 @@ The model was rigorously trained, validated, and tested on independent patient p
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- **Frontend:** React 19, Vite, Modern CSS3 Flexbox/Grid, Canvas API.
-- **Backend:** FastAPI, Python 3.11, Uvicorn, Pydantic v2, Python-Jose (JWT), Pwdlib (Argon2).
+- **Frontend:** React 19, Vite, Modern CSS3.
+- **Backend:** FastAPI, Python 3.11, Uvicorn.
 - **Machine Learning:** PyTorch, Torchvision, Scikit-Learn, NumPy, Pandas, OpenCV, Pillow.
 - **Database:** PostgreSQL 16 (Psycopg 3).
 - **Notifications:** Python standard `smtplib` + `email.mime` via FastAPI `BackgroundTasks`.
@@ -156,13 +153,6 @@ Access the application at **`http://localhost:8000`**.
    - `SMTP_FROM_EMAIL` = `dermai.diagnostics@gmail.com`
    - `SMTP_USE_TLS` = `true`
 4. Click **Deploy** to receive your live HTTPS domain.
-
----
-
-## ⚠️ Mandatory Medical Decision-Support Notice
-
-> **IMPORTANT CLINICAL DISCLAIMER:**
-> DermAI is an artificial intelligence-assisted clinical decision-support tool developed for research, preliminary screening, and triaging prioritization. It is **NOT** an autonomous diagnostic medical device or a substitute for professional clinical judgment. All preliminary findings should be verified through in-person clinical examination, dermoscopy, and histopathological biopsy by a licensed dermatologist or qualified healthcare provider.
 
 ---
 
