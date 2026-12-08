@@ -874,60 +874,19 @@ export function ClinicianDashboardView({
         )}
       </section>
 
-      {/* Analytics Split: Disease Distribution + Model Performance */}
-      <section className="saas-two-col-grid">
-        <article className="saas-card">
-          <div className="saas-card-header">
-            <div>
-              <h3>Disease Distribution</h3>
-              <p>Breakdown of AI-predicted categories across all cases</p>
-            </div>
-            <button
-              type="button"
-              className="saas-btn-text"
-              onClick={() => setActivePage("Model Performance")}
-            >
-              Full Telemetry →
-            </button>
+      {/* Disease Distribution */}
+      <section className="saas-card">
+        <div className="saas-card-header">
+          <div>
+            <h3>Disease Distribution</h3>
+            <p>Breakdown of AI-predicted categories across all cases</p>
           </div>
-          <DonutChart
-            distribution={dashboardData?.disease_distribution || {}}
-            emptyMessage="No diagnostic predictions recorded yet."
-          />
-        </article>
-
-        <article className="saas-card">
-          <div className="saas-card-header">
-            <div>
-              <h3>Model Performance</h3>
-              <p>EfficientNet-B0 Multimodal Benchmark (PAD-UFES-20)</p>
-            </div>
-            <span className="saas-chip-teal">2,298 Cases</span>
-          </div>
-
-          <div className="saas-model-metrics-grid">
-            <div className="saas-model-metric-box">
-              <span>Test Accuracy</span>
-              <strong style={{ color: "#2563EB" }}>76.74%</strong>
-              <small>Held-out test set (98.07% train)</small>
-            </div>
-            <div className="saas-model-metric-box">
-              <span>Macro Precision</span>
-              <strong style={{ color: "#0D9488" }}>73.51%</strong>
-              <small>Across 6 lesion categories</small>
-            </div>
-            <div className="saas-model-metric-box">
-              <span>Macro Recall</span>
-              <strong style={{ color: "#D97706" }}>70.47%</strong>
-              <small>Malignant sensitivity focus</small>
-            </div>
-            <div className="saas-model-metric-box">
-              <span>Macro F1-Score</span>
-              <strong style={{ color: "#059669" }}>71.86%</strong>
-              <small>90.31% Macro ROC-AUC</small>
-            </div>
-          </div>
-        </article>
+          <span className="saas-chip-teal">Live Distribution</span>
+        </div>
+        <DonutChart
+          distribution={dashboardData?.disease_distribution || {}}
+          emptyMessage="No diagnostic predictions recorded yet."
+        />
       </section>
 
       {/* Recent Patient Cases Table */}

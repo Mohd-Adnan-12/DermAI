@@ -1816,8 +1816,6 @@ function App() {
     "Overview",
     "Patient Cases",
     "Pending Reviews",
-    "Clinical Reports",
-    "Model Performance",
     "Profile",
     "Settings",
   ];
@@ -4381,10 +4379,8 @@ function App() {
           </section>
         )}
 
-        {/* ML Analytics & Model Benchmark Dashboard (Admin & Clinician) */}
-        {(((activePage === "ML Analytics" || activePage === "Analytics") && user?.role === "admin") ||
-          (activePage === "Model Performance" && user?.role === "clinician") ||
-          (activePage === "Clinical Reports" && user?.role === "clinician")) && (
+        {/* ML Analytics & Model Benchmark Dashboard (Admin) */}
+        {((activePage === "ML Analytics" || activePage === "Analytics") && user?.role === "admin") && (
           <section className="info-panel ml-structured-dashboard">
             {/* Executive Hero Banner */}
             <div className="ml-overview-hero">
