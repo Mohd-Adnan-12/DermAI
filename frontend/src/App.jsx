@@ -574,7 +574,7 @@ function App() {
     "Previous Predictions", "Prediction History", "Analysis History",
     "Image Results", "Reports", "My Reports", "Clinical Reports",
     "Notifications & Alerts",
-    "Total Cases", "Patient Cases", "Pending Reviews",
+    "Total Cases", "Patient Cases", "Pending Reviews", "Reviewed",
     "Disease Distribution", "Prediction Confidence", "Model Performance",
     "ML Analytics", "Analytics",
     "Registered Users", "User Management",
@@ -1817,6 +1817,7 @@ function App() {
     "Overview",
     "Patient Cases",
     "Pending Reviews",
+    "Reviewed",
     "Profile",
     "Settings",
   ];
@@ -3219,6 +3220,8 @@ function App() {
         }
         if (item === "Pending Reviews") {
           setClinicianCaseFilter("pending");
+        } else if (item === "Reviewed") {
+          setClinicianCaseFilter("reviewed");
         } else if (item === "Patient Cases") {
           setClinicianCaseFilter("all");
         }
@@ -4099,7 +4102,7 @@ function App() {
              ============================================================ */}
 
         {/* Clinician: Total Cases & Review Queue */}
-        {["Total Cases", "Patient Cases", "Pending Reviews", "Cases Requiring Review", "Recent Cases"].includes(activePage) &&
+        {["Total Cases", "Patient Cases", "Pending Reviews", "Reviewed", "Cases Requiring Review", "Recent Cases"].includes(activePage) &&
           user?.role === "clinician" && (
             <section className="info-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>

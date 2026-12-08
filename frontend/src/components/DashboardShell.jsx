@@ -40,6 +40,7 @@ const NAV_ICON_MAP = {
   "Patient Cases": ClipboardList,
   "Total Cases": ClipboardList,
   "Pending Reviews": Clock,
+  Reviewed: ShieldCheck,
   "Clinical Reports": FileText,
   "Model Performance": Cpu,
   "ML Analytics": Cpu,
