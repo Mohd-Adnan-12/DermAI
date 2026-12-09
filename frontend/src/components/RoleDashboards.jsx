@@ -1146,6 +1146,8 @@ export function AdminDashboardView({
   const usersList = dashboardData?.users || [];
   const totalClinicians = usersList.filter((u) => u.role === "clinician").length;
   const totalPatients = usersList.filter((u) => u.role === "user").length;
+  const totalResearchers = usersList.filter((u) => u.role === "researcher").length;
+  const totalMlEngineers = usersList.filter((u) => u.role === "ml_engineer").length;
   const totalAdmins = usersList.filter((u) => u.role === "admin").length;
   const approvedUsers = usersList.filter((u) => u.is_approved).length;
   const pendingCliniciansCount = dashboardData?.pending_clinicians_count ?? 0;
@@ -1165,6 +1167,8 @@ export function AdminDashboardView({
   const roleBreakdownItems = [
     { label: "Patients", value: totalPatients, color: "#2563EB" },
     { label: "Clinicians", value: totalClinicians, color: "#0D9488" },
+    { label: "Medical Researchers", value: totalResearchers, color: "#8B5CF6" },
+    { label: "ML Engineers", value: totalMlEngineers, color: "#0284C7" },
     { label: "Administrators", value: totalAdmins, color: "#6366F1" },
   ];
 
@@ -1274,8 +1278,8 @@ export function AdminDashboardView({
         <article className="saas-card">
           <div className="saas-card-header">
             <div>
-              <h3>User & System Overview</h3>
-              <p>Live account distribution and backend service health</p>
+              <h3>User Overview</h3>
+              <p>Live account distribution across all 5 DermAI roles</p>
             </div>
             <span className={`saas-badge tone-${isModelOnline ? "success" : "danger"}`}>
               {isModelOnline ? "System Healthy" : "Model Offline"}
@@ -1283,32 +1287,6 @@ export function AdminDashboardView({
           </div>
 
           <HorizontalBarList items={roleBreakdownItems} />
-
-          <div className="saas-system-health-list">
-            <div className="saas-health-item">
-              <div className="saas-health-left">
-                <Server size={16} />
-                <span>Application & Model Status</span>
-              </div>
-              <strong className={isModelOnline ? "text-green" : "text-red"}>
-                {isModelOnline ? "Online · Loaded" : "Offline"}
-              </strong>
-            </div>
-            <div className="saas-health-item">
-              <div className="saas-health-left">
-                <Cpu size={16} />
-                <span>Active Neural Model</span>
-              </div>
-              <strong>{modelInfo.name || "EfficientNet-B0 Multimodal"}</strong>
-            </div>
-            <div className="saas-health-item">
-              <div className="saas-health-left">
-                <Database size={16} />
-                <span>PostgreSQL Database</span>
-              </div>
-              <strong className="text-green">Connected</strong>
-            </div>
-          </div>
         </article>
       </section>
 
@@ -1341,6 +1319,8 @@ export function AdminDashboardView({
                 <option value="all">All Roles</option>
                 <option value="user">Patients</option>
                 <option value="clinician">Clinicians</option>
+                <option value="researcher">Researchers</option>
+                <option value="ml_engineer">ML Engineers</option>
                 <option value="admin">Admins</option>
               </select>
             </div>
