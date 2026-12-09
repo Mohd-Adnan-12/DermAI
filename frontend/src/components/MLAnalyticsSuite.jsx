@@ -6,11 +6,8 @@ import {
   BarChart3,
   CheckCircle2,
   Database,
-  Download,
-  Moon,
   PieChart,
   ShieldCheck,
-  Sun,
   Target,
   TrendingUp,
   Zap,
@@ -87,7 +84,6 @@ const PARTITIONS = [
 ];
 
 export default function MLAnalyticsSuite() {
-  const [darkTheme, setDarkTheme] = useState(true);
   const [sortField, setSortField] = useState("macroF1");
   const [sortAsc, setSortAsc] = useState(false);
   const [hoveredDisease, setHoveredDisease] = useState(null);
@@ -111,37 +107,6 @@ export default function MLAnalyticsSuite() {
     }
   };
 
-  const downloadBenchmarkCSV = () => {
-    const headers = [
-      "Architecture",
-      "Selected",
-      "Test_Accuracy_Pct",
-      "Macro_Precision_Pct",
-      "Macro_Recall_Pct",
-      "Macro_F1_Pct",
-      "Training_Time_Sec",
-      "Inference_Latency_Ms",
-    ];
-    const rows = BENCHMARK_ARCHITECTURES.map((a) => [
-      a.name,
-      a.selected ? "Yes" : "No",
-      a.testAccuracy,
-      a.macroPrecision,
-      a.macroRecall,
-      a.macroF1,
-      a.trainTimeSec,
-      a.latencyMs,
-    ]);
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "DermAI_Model_Comparison.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
   const donutSize = 200;
   const donutStroke = 28;
   const donutR = (donutSize - donutStroke) / 2;
@@ -149,7 +114,7 @@ export default function MLAnalyticsSuite() {
   let cumPct = 0;
 
   return (
-    <div className={`mla-suite ${darkTheme ? "theme-dark" : "theme-light"}`} style={{ minHeight: "auto" }}>
+    <div className="mla-suite theme-light" style={{ minHeight: "auto" }}>
       <div className="mla-main">
         {/* Top Bar */}
         <header className="mla-topbar">
@@ -158,24 +123,7 @@ export default function MLAnalyticsSuite() {
             <div className="mla-status-chips">
               <span className="mla-chip cyan">Dataset: PAD-UFES-20</span>
               <span className="mla-chip indigo">EfficientNet-B0 Selected</span>
-              <span className="mla-chip green">20 Epochs (Final) · 12 Epochs (Benchmark)</span>
             </div>
-          </div>
-
-          <div className="mla-topbar-actions">
-            <button type="button" className="mla-btn-primary" onClick={downloadBenchmarkCSV}>
-              <Download size={15} />
-              <span>Export CSV</span>
-            </button>
-            <button
-              type="button"
-              className="mla-theme-btn"
-              onClick={() => setDarkTheme(!darkTheme)}
-              aria-label="Toggle analytics theme"
-              title={darkTheme ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            >
-              {darkTheme ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
           </div>
         </header>
 
